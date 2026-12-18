@@ -3,7 +3,7 @@ import { supabase, errMsg, fnError } from '../lib/supabase'
 import { useAuth } from '../auth'
 import Loader from '../components/Loader'
 
-interface StaffRow { id: string; full_name: string; email: string; role: 'pending' | 'lecturer' | 'admin'; created_at: string; invite_pending: boolean }
+interface StaffRow { id: string; full_name: string; email: string; role: 'pending' | 'lecturer' | 'admin'; created_at: string; invite_pending: boolean; email_confirmed: boolean }
 interface Invite {
   id: string; code: string; note: string; created_at: string; expires_at: string
   used_by: string | null; used_at: string | null; revoked: boolean
@@ -160,6 +160,7 @@ export default function StaffAdmin() {
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700 }}>{p.full_name || '(no name)'}</div>
               <div className="small muted" style={{ wordBreak: 'break-all' }}>{p.email} · signed up {when(p.created_at)}</div>
+              {!p.email_confirmed && <div className="small" style={{ color: 'var(--danger)' }}>Email not confirmed yet</div>}
             </div>
             <div className="row" style={{ borderBottom: 0, padding: 0 }}>
               <button className="primary" disabled={!!busy} onClick={() => act(p.id, () => supabase.rpc('approve_staff', { p_user: p.id }))}>Approve</button>

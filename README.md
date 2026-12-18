@@ -102,7 +102,7 @@ Every table uses row-level security. Students see only their own data, and lectu
 ## Lecturer accounts
 
 - **Invite link (instant):** an admin opens **Lecturers** in the sidebar, creates an invite link (one use, 7 days) and sends it, for example on WhatsApp. Opening `/join/<code>` shows the staff sign-up form; the new account is a lecturer straight away.
-- **Sign up and approve:** anyone can create an account on the *Lecturer / staff* tab. It starts as `pending` and sees only a *Waiting for approval* screen until an admin taps **Approve** (or **Reject**, which deletes it).
+- **Sign up and approve:** anyone can create an account on the *Lecturer / staff* tab. Supabase emails a confirmation link (redirects to the app root); the account starts as `pending` and sees only a *Waiting for approval* screen until an admin taps **Approve** (or **Reject**, which deletes it).
 - Sign-up goes through the `staff-signup` edge function, which creates an already-confirmed account, so no confirmation email is sent. Only addresses created by `student-login` ever become students; every other new account starts as `pending`.
 - Admins can also **Remove access** from a lecturer; their courses stay but they can't open them until approved again.
 - **Forgotten passwords:** there are no emails, so the lecturer contacts the admin. On **Lecturers**, the admin taps **Reset password** next to their name, which makes a one-time link (24 hours; any older link for that person stops working). Opening `/reset/<code>` lets them choose a new password and signs them in (`staff-reset` edge function). Staff accounts only; students sign in with their index number.

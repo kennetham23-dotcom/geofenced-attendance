@@ -69,14 +69,29 @@ function StaffLogin({ invite }: { invite: string }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [forgot, setForgot] = useState(false)
+  const [checkEmail, setCheckEmail] = useState('')
+  const [unconfirmed, setUnconfirmed] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true); setMsg(null)
+    setBusy(true); setMsg(null); setUnconfirmed(false)
     try {
       if (mode === 'in') {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
+        if (error && /not confirmed/i.test(error.message)) {
+          setUnconfirmed(true)
+          throw new Error("You haven't confirmed your email yet. Tap the link we emailed you, or send it again below.")
+        }
         if (error) throw error
+      } else if (!invite) {
+        // Self sign-up: Supabase emails a confirmation link; the account then waits for admin approval.
+        if (fullName.trim().length < 3) throw new Error('Enter your full name')
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(), password,
+          options: { data: { full_name: fullName.trim() }, emailRedirectTo: `${window.location.origin}/` },
+        })
+        if (error) throw error
+        if (!data.session) setCheckEmail(email.trim())
       } else {
         const { error } = await supabase.functions.invoke('staff-signup', {
           body: { full_name: fullName, email, password, invite: invite || undefined },
@@ -93,6 +108,26 @@ function StaffLogin({ invite }: { invite: string }) {
     }
   }
 
+  async function resend(to: string) {
+    setBusy(true); setMsg(null)
+    const { error } = await supabase.auth.resend({ type: 'signup', email: to, options: { emailRedirectTo: `${window.location.origin}/` } })
+    setBusy(false)
+    setMsg(error
+      ? { ok: false, text: /rate limit|seconds/i.test(error.message) ? 'Please wait a minute before sending another email.' : errMsg(error) }
+      : { ok: true, text: `Sent again to ${to}. Check your inbox and spam folder.` })
+  }
+
+  if (checkEmail) return (
+    <div className="stack" style={{ textAlign: 'center' }}>
+      <h2 style={{ margin: 0 }}>Check your email</h2>
+      <p className="small" style={{ margin: 0 }}>We sent a confirmation link to <b>{checkEmail}</b>. Tap it to confirm your email and continue. Then the admin approves your lecturer account.</p>
+      <p className="small muted" style={{ margin: 0 }}>Can't find it? Check your spam or promotions folder.</p>
+      <button className="primary" disabled={busy} onClick={() => resend(checkEmail)}>{busy ? 'Sending…' : 'Send the email again'}</button>
+      {msg && <div className={msg.ok ? 'ok small' : 'error'}>{msg.text}</div>}
+      <button className="linklike small" onClick={() => { setCheckEmail(''); setMode('in'); setMsg(null) }}>Back to sign in</button>
+    </div>
+  )
+
   return (
     <form onSubmit={submit} className="stack">
       {invite && mode === 'up' && <div className="pill live" style={{ alignSelf: 'flex-start' }}>You've been invited as a lecturer</div>}
@@ -102,10 +137,11 @@ function StaffLogin({ invite }: { invite: string }) {
         value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
       {msg && <div className={msg.ok ? 'ok' : 'error'}>{msg.text}</div>}
+      {unconfirmed && <button type="button" className="primary" disabled={busy} onClick={() => resend(email.trim())}>Send the confirmation email again</button>}
       {mode === 'in' && (forgot
         ? <ForgotPassword email={email} />
         : <button type="button" className="linklike small" onClick={() => setForgot(true)}>Forgot password?</button>)}
-      {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>The admin approves new lecturer accounts before they can be used. Got an invite link? Open it instead and you're in straight away.</p>}
+      {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>We'll email you a link to confirm your address, then the admin approves your lecturer account. Got an invite link? Open it instead and you're in straight away.</p>}
       <button type="button" className="linklike small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New lecturer? Create a staff account' : 'Have an account? Sign in'}
       </button>
