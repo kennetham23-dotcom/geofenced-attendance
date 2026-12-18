@@ -1,0 +1,173 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { supabase, errMsg, SESSION_COLS, type Course, type Session, type Profile } from '../lib/supabase'
+import { bestFix, type Fix } from '../lib/geo'
+
+interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
+interface Att { session_id: string; student_id: string }
+
+export default function CoursePage() {
+  const { courseId = '' } = useParams()
+  const nav = useNavigate()
+  const [course, setCourse] = useState<Course | null>(null)
+  const [students, setStudents] = useState<Profile[]>([])
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [att, setAtt] = useState<Att[]>([])
+  const [venues, setVenues] = useState<Venue[]>([])
+
+  // new-session form
+  const [title, setTitle] = useState('')
+  const [venueName, setVenueName] = useState('')
+  const [fix, setFix] = useState<Fix | null>(null)
+  const [manual, setManual] = useState({ lat: '', lng: '' })
+  const [radius, setRadius] = useState(50)
+  const [minutes, setMinutes] = useState(15)
+  const [selfie, setSelfie] = useState(true)
+  const [locating, setLocating] = useState(false)
+  const [err, setErr] = useState('')
+
+  async function load() {
+    const [c, e, s, v] = await Promise.all([
+      supabase.from('courses').select('id,code,title,lecturer_id,join_code').eq('id', courseId).single(),
+      supabase.from('enrollments').select('profiles(id,full_name,index_number,role,device_id)').eq('course_id', courseId),
+      supabase.from('sessions').select(SESSION_COLS).eq('course_id', courseId).order('starts_at', { ascending: false }),
+      supabase.from('venues').select('id,name,lat,lng,radius_m').order('name'),
+    ])
+    setCourse(c.data as Course)
+    setStudents(((e.data ?? []) as unknown as { profiles: Profile }[]).map((r) => r.profiles)
+      .sort((a, b) => a.full_name.localeCompare(b.full_name)))
+    const ss = (s.data ?? []) as Session[]
+    setSessions(ss)
+    setVenues((v.data ?? []) as Venue[])
+    if (ss.length) {
+      const a = await supabase.from('attendance').select('session_id,student_id').in('session_id', ss.map((x) => x.id))
+      setAtt((a.data ?? []) as Att[])
+    }
+  }
+  useEffect(() => { load() }, [courseId])
+
+  async function useHere() {
+    setLocating(true); setErr('')
+    try { const f = await bestFix(15000, 15); setFix(f); setManual({ lat: f.lat.toFixed(6), lng: f.lng.toFixed(6) }) }
+    catch (e) { setErr(errMsg(e)) } finally { setLocating(false) }
+  }
+
+  function pickVenue(id: string) {
+    const v = venues.find((x) => x.id === id)
+    if (!v) return
+    setVenueName(v.name); setRadius(v.radius_m); setFix(null)
+    setManual({ lat: String(v.lat), lng: String(v.lng) })
+  }
+
+  async function start(e: FormEvent) {
+    e.preventDefault(); setErr('')
+    const lat = parseFloat(manual.lat), lng = parseFloat(manual.lng)
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return setErr('Set the class location first')
+    const now = new Date()
+    const { data, error } = await supabase.from('sessions').insert({
+      course_id: courseId, title: title || null, venue_name: venueName || null, lat, lng, radius_m: radius,
+      starts_at: now.toISOString(), ends_at: new Date(now.getTime() + minutes * 60000).toISOString(), require_selfie: selfie,
+    }).select('id').single()
+    if (error) return setErr(errMsg(error))
+    if (venueName && !venues.some((v) => v.name === venueName))
+      await supabase.from('venues').insert({ name: venueName, lat, lng, radius_m: radius })
+    nav(`/live/${data.id}`)
+  }
+
+  async function resetDevice(p: Profile) {
+    if (!confirm(`Unlock ${p.full_name}'s device? Their next check-in will register whatever phone they use.`)) return
+    const { error } = await supabase.rpc('reset_student_device', { p_student_id: p.id })
+    if (error) alert(errMsg(error)); else load()
+  }
+
+  function exportCsv() {
+    const past = [...sessions].reverse()
+    const has = new Set(att.map((a) => `${a.session_id}:${a.student_id}`))
+    const head = ['Name', 'ID', ...past.map((s) => new Date(s.starts_at).toLocaleString()), 'Attended', '%']
+    const rows = students.map((p) => {
+      const marks = past.map((s) => (has.has(`${s.id}:${p.id}`) ? 'P' : 'A'))
+      const n = marks.filter((m) => m === 'P').length
+      return [p.full_name, p.index_number ?? '', ...marks, n, past.length ? Math.round((100 * n) / past.length) : 0]
+    })
+    const csv = [head, ...rows].map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    a.download = `${course?.code ?? 'course'}-attendance.csv`
+    a.click()
+  }
+
+  if (!course) return <p className="muted">Loading…</p>
+  const count = (sid: string) => att.filter((a) => a.session_id === sid).length
+  const now = Date.now()
+
+  return (
+    <div className="stack">
+      <Link to="/" className="small">← Courses</Link>
+      <h1>{course.code} <span className="muted">{course.title}</span></h1>
+      <div className="card join-banner">Students join with code <code className="big-code">{course.join_code}</code></div>
+
+      <section className="card">
+        <h2>Start a class session</h2>
+        <form onSubmit={start} className="stack">
+          <div className="inline">
+            <input placeholder="Title (e.g. Week 3 lecture)" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input placeholder="Room / venue name" value={venueName} onChange={(e) => setVenueName(e.target.value)} list="venues" />
+            <datalist id="venues">{venues.map((v) => <option key={v.id} value={v.name} />)}</datalist>
+            {venues.length > 0 && (
+              <select onChange={(e) => pickVenue(e.target.value)} defaultValue="">
+                <option value="" disabled>Saved venue…</option>
+                {venues.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            )}
+          </div>
+          <div className="inline">
+            <button type="button" onClick={useHere} disabled={locating}>{locating ? 'Locating…' : '📍 Use my current location'}</button>
+            <input placeholder="Latitude" value={manual.lat} onChange={(e) => setManual({ ...manual, lat: e.target.value })} />
+            <input placeholder="Longitude" value={manual.lng} onChange={(e) => setManual({ ...manual, lng: e.target.value })} />
+          </div>
+          {fix && <p className="small muted">GPS accuracy ±{Math.round(fix.accuracy)} m{fix.accuracy > 30 ? ' — consider a larger radius' : ''}</p>}
+          <div className="inline">
+            <label>Radius <input type="number" min={10} max={1000} value={radius} onChange={(e) => setRadius(+e.target.value)} /> m</label>
+            <label>Open for <input type="number" min={1} max={300} value={minutes} onChange={(e) => setMinutes(+e.target.value)} /> min</label>
+            <label className="check"><input type="checkbox" checked={selfie} onChange={(e) => setSelfie(e.target.checked)} /> Require selfie</label>
+          </div>
+          <button className="primary">Start session & show QR</button>
+          {err && <div className="error">{err}</div>}
+        </form>
+      </section>
+
+      <section className="card">
+        <div className="row"><h2>Sessions</h2>{sessions.length > 0 && <button onClick={exportCsv}>Export CSV</button>}</div>
+        {sessions.length === 0 && <p className="muted">None yet.</p>}
+        {sessions.map((s) => {
+          const live = new Date(s.ends_at).getTime() > now
+          return (
+            <Link key={s.id} to={`/live/${s.id}`} className="row link-row">
+              <div>
+                {live && <span className="pill live">LIVE</span>} <b>{s.title || new Date(s.starts_at).toLocaleDateString()}</b>
+                <div className="small muted">{new Date(s.starts_at).toLocaleString()} · {s.venue_name || `${s.radius_m} m radius`}</div>
+              </div>
+              <span>{count(s.id)}/{students.length} ›</span>
+            </Link>
+          )
+        })}
+      </section>
+
+      <section className="card">
+        <h2>Students ({students.length})</h2>
+        {students.map((p) => {
+          const n = att.filter((a) => a.student_id === p.id).length
+          return (
+            <div key={p.id} className="row">
+              <div>{p.full_name || '(no name)'} <span className="muted small">{p.index_number}</span></div>
+              <div className="inline tight">
+                <span className="small">{n}/{sessions.length}</span>
+                {p.device_id && <button className="small-btn" onClick={() => resetDevice(p)} title="Allow a new phone">Reset device</button>}
+              </div>
+            </div>
+          )
+        })}
+      </section>
+    </div>
+  )
+}

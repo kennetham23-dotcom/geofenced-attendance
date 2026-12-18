@@ -1,0 +1,69 @@
+# Geo-Attendance
+
+Location-verified class attendance. A lecturer starts a session from the classroom; students check in from their phone browser. A check-in only counts if **all** of these pass, and they are checked on the server (`public.check_in` in Supabase), not in the browser:
+
+| Check | Rule |
+|---|---|
+| Time window | Session must be open (`starts_at` to `ends_at`) |
+| Location | Phone GPS within the session radius (default 50 m) and GPS accuracy no worse than ±100 m |
+| Rotating code | 6-digit code that changes every 30 s, shown as a QR on the lecturer's screen. Codes stay valid for about 2 minutes |
+| Selfie | A photo uploaded to the student's private folder (can be switched off per session) |
+| One device | First check-in ties the account to that browser; other devices are refused, and one phone can't check in for two students. The lecturer can reset it |
+
+Stack: React + Vite (installable PWA) + Supabase (Postgres, Auth, Storage). Backend project: `geo-attendance` (`fuxlcxrouvaszqzcwpln`).
+
+## Run locally
+
+```bash
+npm install
+npm run dev -- --host     # open the https/LAN URL on your phone
+```
+
+`.env` already points at the Supabase project. The publishable key is safe to ship in the browser.
+
+**Geolocation and camera only work over HTTPS** (or on `localhost`). To test on a phone, deploy (below) or use a tunnel such as `npx localtunnel --port 5173`.
+
+## Deploy (Vercel or Netlify, free)
+
+1. Push this folder to GitHub, import it into Vercel or Netlify (framework: Vite, build `npm run build`, output `dist`).
+2. Add env vars `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (values in `.env`).
+3. In Supabase → Authentication → URL Configuration, set **Site URL** to your deployed URL so confirmation emails link back to it.
+
+SPA routing is handled by `vercel.json` and `public/_redirects`.
+
+## Roles
+
+Everyone signs up as a **student**. To make the first lecturer/admin, run this in the Supabase SQL editor:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
+```
+
+After that, an admin can promote others from the app or with `select set_user_role('lecturer@uni.edu', 'lecturer');`.
+
+## How a class works
+
+1. Lecturer → create course → share the **join code**. Students enter it on their home screen.
+2. In class: open the course → **Use my current location** → **Start session & show QR**. Project the live page.
+3. Students scan the QR with their phone camera. It opens the check-in page with the code already filled in. The page gets their GPS position, they take a selfie and tap **Check in**.
+4. The live page lists who's present, with selfie, distance and GPS accuracy. **Export CSV** on the course page gives a register (P/A per session plus a percentage).
+
+## Database
+
+| Table | Purpose |
+|---|---|
+| `profiles` | name, ID number, role, bound device |
+| `courses`, `enrollments` | courses and who is in them |
+| `venues` | saved classroom locations, reused when starting sessions |
+| `sessions` | one class meeting: location, radius, time window, secret for the rotating code |
+| `attendance` | one row per student per session, with position, distance, device and selfie path |
+
+Every table uses row-level security. Students see only their own data, and lecturers see only their own courses. Clients can't write attendance directly, change their own role or device, or read the code secret.
+
+## Known limits (worth stating in a project report)
+
+- **GPS spoofing:** a rooted or jailbroken phone with a fake-GPS app can send a false location. The rotating code and the selfie make this much harder, because the student must also see the screen in the room and show their face.
+- **Device binding is per browser:** clearing site data, using private mode or switching browsers creates a new device ID, which gets refused until the lecturer resets it. That is deliberate, but it's not hardware-level.
+- **Indoor GPS** can be ±20–60 m. Use a 50–100 m radius in large buildings.
+- Selfies are stored but not face-matched automatically. Adding face matching is a natural next feature.
