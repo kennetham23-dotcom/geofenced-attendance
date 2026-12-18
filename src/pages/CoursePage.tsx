@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Course, type Session, type Profile } from '../lib/supabase'
 import { bestFix, type Fix } from '../lib/geo'
+import MapPicker from '../components/MapPicker'
 
 interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
 interface Att { session_id: string; student_id: string }
@@ -62,7 +63,7 @@ export default function CoursePage() {
   async function start(e: FormEvent) {
     e.preventDefault(); setErr('')
     const lat = parseFloat(manual.lat), lng = parseFloat(manual.lng)
-    if (Number.isNaN(lat) || Number.isNaN(lng)) return setErr('Set the class location first')
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return setErr('Set the class location first: tap the map, search for the building, or use your current location')
     const now = new Date()
     const { data, error } = await supabase.from('sessions').insert({
       course_id: courseId, title: title || null, venue_name: venueName || null, lat, lng, radius_m: radius,
@@ -120,14 +121,27 @@ export default function CoursePage() {
               </select>
             )}
           </div>
+          <MapPicker
+            value={manual.lat && manual.lng && !Number.isNaN(+manual.lat) && !Number.isNaN(+manual.lng) ? { lat: +manual.lat, lng: +manual.lng } : null}
+            radius={radius}
+            onChange={(p) => { setFix(null); setManual({ lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) }) }}
+          />
           <div className="inline">
             <button type="button" onClick={useHere} disabled={locating}>{locating ? 'Locating…' : '📍 Use my current location'}</button>
-            <input placeholder="Latitude" value={manual.lat} onChange={(e) => setManual({ ...manual, lat: e.target.value })} />
-            <input placeholder="Longitude" value={manual.lng} onChange={(e) => setManual({ ...manual, lng: e.target.value })} />
+            {fix && <span className="small muted">GPS accuracy ±{Math.round(fix.accuracy)} m{fix.accuracy > 30 ? ' (consider a larger radius)' : ''}</span>}
           </div>
-          {fix && <p className="small muted">GPS accuracy ±{Math.round(fix.accuracy)} m{fix.accuracy > 30 ? ' — consider a larger radius' : ''}</p>}
+          <label>Check-in radius: <b>{radius} m</b>
+            <input type="range" min={10} max={300} step={5} value={Math.min(radius, 300)} onChange={(e) => setRadius(+e.target.value)} />
+          </label>
+          <details className="small">
+            <summary className="muted">Enter coordinates manually</summary>
+            <div className="inline" style={{ marginTop: 8 }}>
+              <input placeholder="Latitude" value={manual.lat} onChange={(e) => setManual({ ...manual, lat: e.target.value })} />
+              <input placeholder="Longitude" value={manual.lng} onChange={(e) => setManual({ ...manual, lng: e.target.value })} />
+              <label>Radius <input type="number" min={10} max={1000} value={radius} onChange={(e) => setRadius(+e.target.value)} /> m</label>
+            </div>
+          </details>
           <div className="inline">
-            <label>Radius <input type="number" min={10} max={1000} value={radius} onChange={(e) => setRadius(+e.target.value)} /> m</label>
             <label>Open for <input type="number" min={1} max={300} value={minutes} onChange={(e) => setMinutes(+e.target.value)} /> min</label>
             <label className="check"><input type="checkbox" checked={selfie} onChange={(e) => setSelfie(e.target.checked)} /> Require selfie</label>
           </div>

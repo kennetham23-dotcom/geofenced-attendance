@@ -73,3 +73,15 @@ div.ok { background: color-mix(in srgb, var(--ok) 10%, transparent); padding: 10
 .bar { width: 100%; max-width: 420px; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
 .bar div { height: 100%; background: var(--accent); transition: width 1s linear; }
 .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--bg); display: block; }
+
+/* map picker */
+.map-wrap { display: flex; flex-direction: column; gap: 8px; }
+.map { width: 100%; border-radius: 12px; border: 1px solid var(--line); z-index: 0; }
+.map-search { position: relative; display: flex; gap: 8px; }
+.map-search input { flex: 1; }
+.map-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; list-style: none; margin: 4px 0 0; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+.map-results button { width: 100%; text-align: left; justify-content: flex-start; border: 0; border-radius: 8px; font-size: .85rem; padding: 8px; }
+.map-results button:hover { background: var(--bg); }
+.map-pin div { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; background: #e8590c; border: 3px solid #fff; transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+input[type=range] { padding: 0; accent-color: var(--accent); }
+details summary { cursor: pointer; }

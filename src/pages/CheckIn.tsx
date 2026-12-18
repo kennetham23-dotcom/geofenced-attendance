@@ -4,6 +4,7 @@ import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
 import { bestFix, compressImage, distanceM, type Fix } from '../lib/geo'
 import { getDeviceId } from '../lib/device'
 import { useAuth } from '../auth'
+import MapPicker from '../components/MapPicker'
 
 export default function CheckIn() {
   const { sessionId = '' } = useParams()
@@ -101,6 +102,8 @@ export default function CheckIn() {
             {inside ? '✓ You are inside the class area' : '✗ You appear to be outside the class area'} — {Math.round(d!)} m away, GPS ±{Math.round(fix.accuracy)} m
           </p>
         )}
+        <MapPicker value={{ lat: s.lat, lng: s.lng }} radius={s.radius_m} me={fix} height={240} />
+        <p className="small muted">Green circle: class area. Blue dot: you.</p>
         <button onClick={locate} disabled={locating}>{fix ? 'Refresh location' : 'Get location'}</button>
       </section>
 
