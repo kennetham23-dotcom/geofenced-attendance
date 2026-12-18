@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Course, type Session, type Profile } from '../lib/supabase'
 import { bestFix, type Fix } from '../lib/geo'
 import MapPicker from '../components/MapPicker'
+import { inCampus } from '../lib/campus'
 
 interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
 interface Att { session_id: string; student_id: string }
@@ -49,7 +50,11 @@ export default function CoursePage() {
 
   async function useHere() {
     setLocating(true); setErr('')
-    try { const f = await bestFix(15000, 15); setFix(f); setManual({ lat: f.lat.toFixed(6), lng: f.lng.toFixed(6) }) }
+    try {
+      const f = await bestFix(15000, 15)
+      if (!inCampus(f.lat, f.lng)) throw new Error("You don't appear to be on the University of Ghana campus. Tap the classroom on the map instead.")
+      setFix(f); setManual({ lat: f.lat.toFixed(6), lng: f.lng.toFixed(6) })
+    }
     catch (e) { setErr(errMsg(e)) } finally { setLocating(false) }
   }
 
@@ -64,14 +69,16 @@ export default function CoursePage() {
     e.preventDefault(); setErr('')
     const lat = parseFloat(manual.lat), lng = parseFloat(manual.lng)
     if (Number.isNaN(lat) || Number.isNaN(lng)) return setErr('Set the class location first: tap the map, search for the building, or use your current location')
+    if (!inCampus(lat, lng)) return setErr('The class location must be on the University of Ghana, Legon campus.')
     const now = new Date()
     const { data, error } = await supabase.from('sessions').insert({
       course_id: courseId, title: title || null, venue_name: venueName || null, lat, lng, radius_m: radius,
       starts_at: now.toISOString(), ends_at: new Date(now.getTime() + minutes * 60000).toISOString(), require_selfie: selfie,
     }).select('id').single()
     if (error) return setErr(errMsg(error))
-    if (venueName && !venues.some((v) => v.name === venueName))
-      await supabase.from('venues').insert({ name: venueName, lat, lng, radius_m: radius })
+    // save as a shared campus venue (ignored if a venue with that name already exists)
+    if (venueName.trim() && !venues.some((v) => v.name.toLowerCase() === venueName.trim().toLowerCase()))
+      await supabase.from('venues').insert({ name: venueName.trim(), lat, lng, radius_m: radius })
     nav(`/live/${data.id}`)
   }
 
@@ -112,7 +119,7 @@ export default function CoursePage() {
         <form onSubmit={start} className="stack">
           <div className="inline">
             <input placeholder="Title (e.g. Week 3 lecture)" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <input placeholder="Room / venue name" value={venueName} onChange={(e) => setVenueName(e.target.value)} list="venues" />
+            <input placeholder="Room / venue name, e.g. JQB 23" value={venueName} onChange={(e) => setVenueName(e.target.value)} list="venues" />
             <datalist id="venues">{venues.map((v) => <option key={v.id} value={v.name} />)}</datalist>
             {venues.length > 0 && (
               <select onChange={(e) => pickVenue(e.target.value)} defaultValue="">
@@ -125,6 +132,8 @@ export default function CoursePage() {
             value={manual.lat && manual.lng && !Number.isNaN(+manual.lat) && !Number.isNaN(+manual.lng) ? { lat: +manual.lat, lng: +manual.lng } : null}
             radius={radius}
             onChange={(p) => { setFix(null); setManual({ lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) }) }}
+            venues={venues}
+            onPickVenue={(v) => pickVenue(v.id)}
           />
           <div className="inline">
             <button type="button" onClick={useHere} disabled={locating}>{locating ? 'Locating…' : '📍 Use my current location'}</button>

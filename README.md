@@ -10,6 +10,8 @@ Location-verified class attendance. A lecturer starts a session from the classro
 | Selfie | A photo uploaded to the student's private folder (can be switched off per session) |
 | One device | First check-in ties the account to that browser; other devices are refused, and one phone can't check in for two students. The lecturer can reset it |
 
+Built for the **University of Ghana, Legon** campus only: the map can't leave the campus, search only returns places on campus, and the database rejects class locations outside it (`public.in_ug_campus`, matching `src/lib/campus.ts`).
+
 Stack: React + Vite (installable PWA) + Leaflet maps (Esri satellite and OpenStreetMap, no API key) + Supabase (Postgres, Auth, Storage). Backend project: `geo-attendance` (`fuxlcxrouvaszqzcwpln`).
 
 ## Run locally
@@ -45,7 +47,7 @@ After that, an admin can promote others from the app or with `select set_user_ro
 ## How a class works
 
 1. Lecturer → create course → share the **join code**. Students enter it on their home screen.
-2. Open the course and set the class location on the map: search for the building, tap the classroom, or use **Use my current location**. Drag the slider to set the check-in radius, then tap **Start session & show QR** and project the live page. Named venues are saved for next time.
+2. Open the course and set the class location on the map: search for the building, tap the classroom, or use **Use my current location**. Drag the slider to set the check-in radius, then tap **Start session & show QR** and project the live page. Named rooms (e.g. "JQB 23") are saved as shared campus venues. They appear as labelled pins for every lecturer and can be picked with one tap.
 3. Students scan the QR with their phone camera. It opens the check-in page with the code already filled in. A map shows the class area and their position. They take a selfie and tap **Check in**.
 4. The live page lists who's present, with selfie, distance and GPS accuracy. **Export CSV** on the course page gives a register (P/A per session plus a percentage).
 
