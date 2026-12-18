@@ -91,6 +91,10 @@ function StaffLogin({ invite }: { invite: string }) {
           options: { data: { full_name: fullName.trim() }, emailRedirectTo: `${window.location.origin}/` },
         })
         if (error) throw error
+        // Supabase hides existing accounts: it "succeeds" without sending anything and returns no identities.
+        if (data.user && (data.user.identities?.length ?? 0) === 0) {
+          throw new Error('An account with this email already exists. Sign in instead, or use Forgot password? if you need a new password.')
+        }
         if (!data.session) setCheckEmail(email.trim())
       } else {
         const { error } = await supabase.functions.invoke('staff-signup', {
