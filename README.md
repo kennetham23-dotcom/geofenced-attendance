@@ -53,6 +53,7 @@ Students tap **Student** and type their index number. No email or password.
 - The number must be on `public.student_roster` (93 students imported from the AFPEN roster).
 - The first phone that uses an index number is locked to it. Another phone is refused until a lecturer taps **Reset device**, and one phone can't sign in as two students.
 - This is handled by the `student-login` Edge Function (`supabase/functions/student-login`). It checks the roster and the device, then returns a one-time token that the app exchanges for a normal session. No email is sent.
+- **iPhone note:** the lock is per browser, not per handset. Safari, in-app browsers (a link opened inside WhatsApp, Instagram, etc.), private tabs and a Home Screen shortcut each count as a different "phone", and Safari clears site data after about 7 days without a visit. Tell students to always open the app in the same browser (ideally by scanning the class QR with the Camera, which opens Safari). If a student is locked out, the lecturer taps **Reset device** on the course page.
 - Adding students: insert rows into `student_roster` (Supabase table editor or SQL).
 
 Risk to state in a report: anyone who knows a classmate's index number could sign in as them, if they get to it before the real student's first sign-in. After that the device lock blocks them, and every check-in still needs GPS, the rotating code and a selfie.

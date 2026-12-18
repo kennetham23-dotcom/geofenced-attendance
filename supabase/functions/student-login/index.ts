@@ -50,14 +50,14 @@ Deno.serve(async (req) => {
   const { data: other } = await admin
     .from('profiles').select('id').eq('device_id', device).neq('index_number', id).limit(1)
   if (other && other.length) {
-    return reply(403, { error: 'This phone is already registered to another student. Each student must use their own phone.' })
+    return reply(403, { error: 'This phone or browser is already linked to another index number. Each student must use their own phone.' })
   }
 
   const email = loginEmail(id)
   let { data: profile } = await admin.from('profiles').select('id, device_id').eq('index_number', id).maybeSingle()
 
   if (profile?.device_id && profile.device_id !== device) {
-    return reply(403, { error: 'This index number is registered to a different phone. If you changed phones, ask your lecturer to reset your device.' })
+    return reply(403, { error: 'This index number is linked to a different phone or browser. Open the app in the same browser you first used (for example Safari, not a link inside WhatsApp). New phone? Ask your lecturer to reset your device.' })
   }
 
   if (!profile) {

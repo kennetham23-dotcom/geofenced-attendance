@@ -59,7 +59,7 @@ function StudentLogin() {
       </label>
       <button className="primary big" disabled={busy || id.length < 4}>{busy ? 'Signing in…' : 'Continue'}</button>
       {err && <div className="error">{err}</div>}
-      <p className="small muted">Use your own phone. Your index number gets linked to this phone the first time you sign in.</p>
+      <p className="small muted">Use your own phone, and always open the app in the same browser. Your index number gets linked to it the first time you sign in.</p>
     </form>
   )
 }
