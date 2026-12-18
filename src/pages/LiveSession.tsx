@@ -8,7 +8,7 @@ import { Back, X } from '../components/Icons'
 
 interface Row {
   id: string; student_id: string; checked_in_at: string; distance_m: number; accuracy_m: number | null; selfie_path: string | null
-  lat: number; lng: number
+  lat: number; lng: number; face_distance: number | null
   profiles: { full_name: string; index_number: string | null } | null
 }
 
@@ -69,7 +69,7 @@ export default function LiveSession() {
     if (!s) return
     const load = async () => {
       const { data } = await supabase.from('attendance')
-        .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,lat,lng,profiles(full_name,index_number)')
+        .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,lat,lng,face_distance,profiles(full_name,index_number)')
         .eq('session_id', s.id).order('checked_in_at', { ascending: false })
       const list = (data ?? []) as unknown as Row[]
       setRows(list)
@@ -159,7 +159,7 @@ export default function LiveSession() {
                     : <div className="avatar" style={{ background: tints[i % 4] }}>{initials(r.profiles?.full_name)}</div>}
                   <div className="grow" title={r.profiles?.index_number ?? undefined}>
                     <div className="nm">{r.profiles?.full_name ?? 'Student'}</div>
-                    <div className="meta">{Math.round(r.distance_m)} m{r.accuracy_m ? ` · ±${Math.round(r.accuracy_m)} m` : ''}</div>
+                    <div className="meta">{Math.round(r.distance_m)} m{r.accuracy_m ? ` · ±${Math.round(r.accuracy_m)} m` : ''}{r.face_distance !== null ? ' · face ✓' : ''}</div>
                   </div>
                   <span className="time-pill">{new Date(r.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   <button className="x-btn" aria-label={`Remove ${r.profiles?.full_name}'s check-in`} onClick={() => remove(r)}><X size={12} /></button>

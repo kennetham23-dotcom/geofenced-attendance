@@ -29,6 +29,7 @@ export default function CoursePage() {
   const [selfie, setSelfie] = useState(true)
   const [locating, setLocating] = useState(false)
   const [err, setErr] = useState('')
+  const [faces, setFaces] = useState<Record<string, string>>({}) // student id → signed URL of first reference photo
 
   async function load() {
     const [c, e, s, v] = await Promise.all([
@@ -46,6 +47,18 @@ export default function CoursePage() {
     if (ss.length) {
       const a = await supabase.from('attendance').select('session_id,student_id').in('session_id', ss.map((x) => x.id))
       setAtt((a.data ?? []) as Att[])
+    }
+    // reference faces: one photo per enrolled student
+    const ids = ((e.data ?? []) as unknown as { profiles: Profile }[]).map((r) => r.profiles.id)
+    if (ids.length) {
+      const { data: refs } = await supabase.from('face_refs').select('student_id,photo_path,created_at').in('student_id', ids).order('created_at')
+      const first = new Map<string, string>()
+      for (const r of (refs ?? []) as { student_id: string; photo_path: string }[]) if (!first.has(r.student_id)) first.set(r.student_id, r.photo_path)
+      if (first.size) {
+        const { data: signed } = await supabase.storage.from('selfies').createSignedUrls([...first.values()], 3600)
+        const byPath = new Map((signed ?? []).map((x) => [x.path, x.signedUrl]))
+        setFaces(Object.fromEntries([...first].map(([sid, path]) => [sid, byPath.get(path) ?? ''])))
+      } else setFaces({})
     }
   }
   useEffect(() => { load() }, [courseId])
@@ -94,9 +107,9 @@ export default function CoursePage() {
     nav(`/live/${data.id}`)
   }
 
-  async function resetDevice(p: Profile) {
-    if (!confirm(`Unlock ${p.full_name}'s device? Their next check-in will register whatever phone they use.`)) return
-    const { error } = await supabase.rpc('reset_student_device', { p_student_id: p.id })
+  async function resetFace(p: Profile) {
+    if (!confirm(`Reset ${p.full_name}'s face check? They'll take 3 new selfies the next time they open the app.`)) return
+    const { error } = await supabase.rpc('reset_face', { p_student_id: p.id })
     if (error) alert(errMsg(error)); else load()
   }
 
@@ -201,10 +214,17 @@ export default function CoursePage() {
           const n = att.filter((a) => a.student_id === p.id).length
           return (
             <div key={p.id} className="row">
-              <div>{p.full_name || '(no name)'} <span className="muted small">{p.index_number}</span></div>
+              <div className="inline tight grow">
+                {faces[p.id] !== undefined
+                  ? <a href={faces[p.id]} target="_blank" rel="noreferrer" className="avatar" aria-label={`Registered face of ${p.full_name}`}><img src={faces[p.id]} alt="" /></a>
+                  : <div className="avatar" style={{ background: 'var(--lemon-soft)', color: 'var(--lemon-ink)', fontSize: '.65rem' }} title="Face not set up yet">—</div>}
+                <div className="grow">{p.full_name || '(no name)'} <span className="muted small">{p.index_number}</span>
+                  {faces[p.id] === undefined && <div className="small" style={{ color: 'var(--lemon-ink)' }}>Face not set up yet</div>}
+                </div>
+              </div>
               <div className="inline tight">
                 <span className="small">{n}/{sessions.length}</span>
-                {p.device_id && <button className="small-btn" onClick={() => resetDevice(p)} title="Allow a new phone">Reset device</button>}
+                {faces[p.id] !== undefined && <button className="small-btn" onClick={() => resetFace(p)} title="Student takes 3 new selfies">Reset face</button>}
               </div>
             </div>
           )

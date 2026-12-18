@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
 import { bestFix, compressImage, distanceM, type Fix } from '../lib/geo'
-import { getDeviceId } from '../lib/device'
+import { describeFace, preloadFace } from '../lib/face'
 import { useAuth } from '../auth'
 import MapPicker from '../components/MapPicker'
 import Loader from '../components/Loader'
@@ -19,6 +19,9 @@ export default function CheckIn() {
   const [locating, setLocating] = useState(false)
   const [locErr, setLocErr] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
+  const [face, setFace] = useState<number[] | null>(null)
+  const [faceBusy, setFaceBusy] = useState(false)
+  const [faceErr, setFaceErr] = useState('')
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [editCode, setEditCode] = useState(false)
@@ -38,31 +41,38 @@ export default function CheckIn() {
   }
   useEffect(() => { if (s) locate() }, [s])
 
+  // every check-in needs a selfie; it is turned into a face descriptor here and matched on the server
+  useEffect(() => { preloadFace() }, [])
   async function onPhoto(f: File | undefined) {
     if (!f) return
-    const b = await compressImage(f)
-    setPhoto(b)
-    setPreview(URL.createObjectURL(b))
+    setFaceBusy(true); setFaceErr(''); setFace(null); setPhoto(null); setPreview('')
+    try {
+      const b = await compressImage(f)
+      setPreview(URL.createObjectURL(b))
+      setFace(await describeFace(b))
+      setPhoto(b)
+    } catch (e) {
+      setFaceErr(errMsg(e))
+    } finally {
+      setFaceBusy(false)
+    }
   }
 
   async function submit() {
     if (!s || !fix || !auth) return
     setBusy(true); setResult(null)
     try {
-      let path: string | null = null
-      if (s.require_selfie) {
-        if (!photo) throw new Error('Take a selfie first')
-        path = `${auth.user.id}/${s.id}.jpg`
-        const up = await supabase.storage.from('selfies').upload(path, photo, { contentType: 'image/jpeg', upsert: true })
-        if (up.error) throw up.error
-      }
+      if (!photo || !face) throw new Error('Take a selfie first')
+      const path = `${auth.user.id}/${s.id}.jpg`
+      const up = await supabase.storage.from('selfies').upload(path, photo, { contentType: 'image/jpeg', upsert: true })
+      if (up.error) throw up.error
       const { data, error } = await supabase.rpc('check_in', {
         p_session_id: s.id, p_lat: fix.lat, p_lng: fix.lng, p_accuracy: fix.accuracy,
-        p_device_id: getDeviceId(), p_code: s.require_code ? code.trim() : null, p_selfie_path: path,
+        p_code: s.require_code ? code.trim() : null, p_selfie_path: path, p_face: face,
       })
       if (error) throw error
       const r = data as { distance_m: number; checked_in_at: string }
-      setResult({ ok: true, text: `You're marked present at ${new Date(r.checked_in_at).toLocaleTimeString()} (${r.distance_m} m from class).` })
+      setResult({ ok: true, text: `Face matched. You're marked present at ${new Date(r.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${r.distance_m} m from class.` })
     } catch (e) {
       setResult({ ok: false, text: errMsg(e) })
     } finally {
@@ -93,12 +103,13 @@ export default function CheckIn() {
   const d = fix ? distanceM(fix, s) : null
   const inside = d !== null && d <= s.radius_m
   const codeOk = !s.require_code || code.trim().length === 6
-  const ready = !!fix && codeOk && (!s.require_selfie || !!photo)
+  const ready = !!fix && codeOk && !!photo && !!face && !faceBusy
   const closes = new Date(s.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
   const missing = !fix ? (locating ? 'Getting your location…' : 'Tap Location to find you')
     : !codeOk ? 'Enter the 6-digit class code'
-    : s.require_selfie && !photo ? 'Take your selfie to unlock check-in'
+    : faceBusy ? 'Checking your face…'
+    : !face ? 'Take your selfie to unlock check-in'
     : !inside ? 'You seem to be outside the class area. You can still try.'
     : 'All set. Tap to check in.'
 
@@ -120,6 +131,7 @@ export default function CheckIn() {
 
       {(notOpen || closed) && <div className="error">{notOpen ? 'Check-in has not opened yet.' : 'Check-in for this session has closed.'}</div>}
       {locErr && <div className="error">{locErr}</div>}
+      {faceErr && <div className="error">{faceErr}</div>}
 
       <div className="tiles">
         <button type="button" className={`tile${!fix ? ' todo' : inside ? '' : ' bad'}`} onClick={locate} disabled={locating}
@@ -136,12 +148,12 @@ export default function CheckIn() {
             <span className="v">{codeOk ? `${code.slice(0, 3)} ${code.slice(3)}` : 'Type or scan'}</span>
           </button>
         )}
-        {s.require_selfie && (
-          <label className={`tile${photo ? '' : ' todo'}`} style={{ cursor: 'pointer' }}>
-            <span className="ic">{photo ? <Check /> : <Camera />}</span>
+        {(
+          <label className={`tile${face ? '' : faceErr ? ' bad' : ' todo'}`} style={{ cursor: 'pointer' }}>
+            <span className="ic">{face ? <Check /> : faceErr ? <X /> : <Camera />}</span>
             <span className="t">Selfie</span>
-            <span className="v">{photo ? 'Tap to retake' : 'Tap to take'}</span>
-            <input hidden type="file" accept="image/*" capture="user" onChange={(e) => onPhoto(e.target.files?.[0])} />
+            <span className="v">{faceBusy ? 'Checking…' : face ? 'Face found' : faceErr ? 'Retake' : 'Tap to take'}</span>
+            <input hidden type="file" accept="image/*" capture="user" disabled={faceBusy} onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
           </label>
         )}
       </div>
@@ -157,7 +169,7 @@ export default function CheckIn() {
       )}
 
       {preview && (
-        <div className="inline small muted"><img src={preview} className="selfie" alt="Your selfie" /> Selfie ready. Only your lecturer sees it.</div>
+        <div className="inline small muted"><img src={preview} className="selfie" alt="Your selfie" /> Selfie ready. It's matched with your registered face; only your lecturer sees the photo.</div>
       )}
 
       <div className="round-wrap">

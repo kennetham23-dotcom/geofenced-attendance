@@ -7,8 +7,8 @@ Location-verified class attendance. A lecturer starts a session from the classro
 | Time window | Session must be open (`starts_at` to `ends_at`) |
 | Location | Phone GPS within the session radius (default 50 m) and GPS accuracy no worse than ±100 m |
 | Rotating code | 6-digit code that changes every 30 s, shown as a QR on the lecturer's screen. Codes stay valid for about 2 minutes |
-| Selfie | A photo uploaded to the student's private folder (can be switched off per session) |
-| One device | First check-in ties the account to that browser; other devices are refused, and one phone can't check in for two students. The lecturer can reset it |
+| Selfie | A photo uploaded to the student's private folder, kept for the lecturer to review |
+| Face match | Every check-in selfie must match the student's 3 registered face photos (front, left, right) |
 
 Built for the **University of Ghana, Legon** campus only.
 
@@ -46,17 +46,17 @@ The Supabase project (`geo-attendance`) is pinned in `src/lib/supabase.ts`. The 
 
 SPA routing is handled by `vercel.json` and `public/_redirects`.
 
-## Student sign-in (index number only)
+## Student sign-in and face check
 
-Students tap **Student** and type their index number. No email or password.
+Students tap **Student** and type their index number. There's no email, password or phone lock, so it works on any phone or browser.
 
-- The number must be on `public.student_roster` (93 students imported from the AFPEN roster).
-- The first phone that uses an index number is locked to it. Another phone is refused until a lecturer taps **Reset device**, and one phone can't sign in as two students.
-- This is handled by the `student-login` Edge Function (`supabase/functions/student-login`). It checks the roster and the device, then returns a one-time token that the app exchanges for a normal session. No email is sent.
-- **iPhone note:** the lock is per browser, not per handset. Safari, in-app browsers (a link opened inside WhatsApp, Instagram, etc.), private tabs and a Home Screen shortcut each count as a different "phone", and Safari clears site data after about 7 days without a visit. Tell students to always open the app in the same browser (ideally by scanning the class QR with the Camera, which opens Safari). If a student is locked out, the lecturer taps **Reset device** on the course page.
+- The number must be on `public.student_roster` (93 students imported from the AFPEN roster). The `student-login` Edge Function checks it and returns a one-time token that the app exchanges for a session.
+- **Face setup (once):** the first time a student opens the app, the front camera guides them through 3 reference photos: **look straight, turn left, turn right**. Each photo is taken automatically when the face is centred at the right angle. If a browser blocks the live camera, the student takes the same 3 photos with the camera button instead.
+- **Every check-in** needs a selfie. On the phone, each photo is turned into a 128-number face descriptor by the open-source face-recognition model (`@vladmandic/face-api`, models in `public/models`). The server (`public.check_in`) only accepts the check-in if the selfie is within **0.50** of one of the student's reference faces. In testing, the same person scored 0.14–0.28 and the closest two different people 0.595. The 3 setup photos must all be within 0.60 of each other (`enroll_face`).
+- Lecturers see each student's reference photo on the course page and can tap **Reset face** to make them set it up again.
 - Adding students: insert rows into `student_roster` (Supabase table editor or SQL).
 
-Risk to state in a report: anyone who knows a classmate's index number could sign in as them, if they get to it before the real student's first sign-in. After that the device lock blocks them, and every check-in still needs GPS, the rotating code and a selfie.
+Limits to state in a report: the face model runs on the student's phone, so a skilled attacker could send fake face data. A clear printed photo of the real student could also pass, because there is no liveness check beyond the guided head turns at setup. All check-in selfies are stored so lecturers can spot-check them. Whoever completes face setup first for an index number owns it until a lecturer resets it.
 
 ## Roles
 

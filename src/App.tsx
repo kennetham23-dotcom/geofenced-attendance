@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth'
 import { supabase } from './lib/supabase'
@@ -10,6 +11,7 @@ import CheckIn from './pages/CheckIn'
 import LecturerHome from './pages/LecturerHome'
 import CoursePage from './pages/CoursePage'
 import LiveSession from './pages/LiveSession'
+import FaceSetup from './pages/FaceSetup'
 
 function greeting() {
   const h = new Date().getHours()
@@ -48,6 +50,21 @@ function StaffShell() {
   )
 }
 
+/** Students must register their face (3 selfies) before using the app; then they return to where they were going. */
+function RequireFace({ children }: { children: ReactNode }) {
+  const { session } = useAuth()
+  const { pathname, search } = useLocation()
+  const [enrolled, setEnrolled] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!session) return
+    supabase.from('face_refs').select('id', { count: 'exact', head: true }).eq('student_id', session.user.id)
+      .then(({ count, error }) => setEnrolled(error ? true : (count ?? 0) > 0))
+  }, [session?.user.id, pathname])
+  if (enrolled === null) return <Loader label="Checking your face setup" />
+  if (!enrolled) return <Navigate to={`/face-setup?next=${encodeURIComponent(pathname + search)}`} replace />
+  return <>{children}</>
+}
+
 function StudentShell() {
   const { profile } = useAuth()
   return (
@@ -62,8 +79,9 @@ function StudentShell() {
       </header>
       <main>
         <Routes>
-          <Route path="/" element={<StudentHome />} />
-          <Route path="/checkin/:sessionId" element={<CheckIn />} />
+          <Route path="/" element={<RequireFace><StudentHome /></RequireFace>} />
+          <Route path="/checkin/:sessionId" element={<RequireFace><CheckIn /></RequireFace>} />
+          <Route path="/face-setup" element={<FaceSetup />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

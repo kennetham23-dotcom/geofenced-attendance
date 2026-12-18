@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { supabase, errMsg } from '../lib/supabase'
-import { getDeviceId } from '../lib/device'
 import Logo from '../components/Logo'
 
 export default function Login() {
@@ -34,7 +33,7 @@ function StudentLogin() {
     setBusy(true); setErr('')
     try {
       const { data, error } = await supabase.functions.invoke('student-login', {
-        body: { student_id: id.trim(), device_id: getDeviceId() },
+        body: { student_id: id.trim() },
       })
       if (error) {
         // the function returns a friendly message in the JSON body
@@ -59,7 +58,7 @@ function StudentLogin() {
       </label>
       <button className="primary big" disabled={busy || id.length < 4}>{busy ? 'Signing in…' : 'Continue'}</button>
       {err && <div className="error">{err}</div>}
-      <p className="small muted">Use your own phone, and always open the app in the same browser. Your index number gets linked to it the first time you sign in.</p>
+      <p className="small muted">Works on any phone or browser. You'll confirm it's you with a selfie each time you check in.</p>
     </form>
   )
 }
