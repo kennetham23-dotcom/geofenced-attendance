@@ -1,9 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 
-// The URL and publishable key are public by design (row-level security protects the data),
-// so they are built in as defaults. Env vars still override them, e.g. for a second project.
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://fuxlcxrouvaszqzcwpln.supabase.co'
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_uxD_AvIJGzgv0MPHJAXNOw_k-SZ0u84'
+// Pinned to the dedicated "geo-attendance" Supabase project. These values are public by design
+// (row-level security protects the data). They are deliberately NOT read from env vars, so a
+// hosting setting can't silently point the app at a different project's database.
+const SUPABASE_URL = 'https://fuxlcxrouvaszqzcwpln.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_uxD_AvIJGzgv0MPHJAXNOw_k-SZ0u84'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
 

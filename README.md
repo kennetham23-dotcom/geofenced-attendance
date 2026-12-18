@@ -19,14 +19,14 @@ npm install
 npm run dev -- --host     # open the https/LAN URL on your phone
 ```
 
-`.env` already points at the Supabase project. The publishable key is safe to ship in the browser.
+The Supabase project (`geo-attendance`) is pinned in `src/lib/supabase.ts`. The publishable key is safe to ship in the browser. No environment variables are needed.
 
 **Geolocation and camera only work over HTTPS** (or on `localhost`). To test on a phone, deploy (below) or use a tunnel such as `npx localtunnel --port 5173`.
 
 ## Deploy (Vercel or Netlify, free)
 
 1. Push this folder to GitHub, import it into Vercel or Netlify (framework: Vite, build `npm run build`, output `dist`).
-2. Add env vars `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (values in `.env`).
+2. No environment variables are needed.
 3. In Supabase → Authentication → URL Configuration, set **Site URL** to your deployed URL so confirmation emails link back to it.
 
 SPA routing is handled by `vercel.json` and `public/_redirects`.
