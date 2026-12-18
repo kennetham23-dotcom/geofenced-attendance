@@ -62,6 +62,8 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
     buildings?: L.LayerGroup; points?: L.LayerGroup; labels?: L.LayerGroup; selected?: L.Polygon
   }>({})
   const campusRef = useRef<CampusData | null>(null)
+  // building-name labels are only needed on satellite: the campus map tiles already print names
+  const satelliteOn = useRef(false)
   const cb = useRef({ onChange, onPickPlace, onPickVenue })
   const [campus, setCampus] = useState<CampusData | null>(null)
   const [q, setQ] = useState('')
@@ -76,11 +78,13 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
   useEffect(() => {
     if (!el.current || map.current) return
     const base = campusMap()
+    const sat = satellite()
     const m = L.map(el.current, {
       layers: [base], maxBounds: BOUNDS.pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 21,
       preferCanvas: true, zoomSnap: 0.5,
     })
-    L.control.layers({ 'Campus map': base, 'Satellite + labels': satellite() }, undefined, { position: 'topright' }).addTo(m)
+    L.control.layers({ 'Campus map': base, 'Satellite + labels': sat }, undefined, { position: 'topright' }).addTo(m)
+    m.on('baselayerchange', (e: L.LayersControlEvent) => { satelliteOn.current = e.layer === sat; refreshLabels() })
     L.control.scale({ imperial: false, position: 'bottomright' }).addTo(m)
     m.setView(value ? [value.lat, value.lng] : [UG.center.lat, UG.center.lng], value ? 18 : 16)
     if (editable) m.on('click', (e: L.LeafletMouseEvent) => pickPoint(e.latlng.lat, e.latlng.lng))
@@ -169,7 +173,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
     const z = m.getZoom()
     const points = layers.current.points
     if (points) { if (z >= LABEL_ZOOM_TEACHING) points.addTo(m); else points.remove() }
-    if (z < LABEL_ZOOM_TEACHING) return
+    if (z < LABEL_ZOOM_TEACHING || !satelliteOn.current) return
     const view = m.getBounds().pad(0.1)
     const placed: L.Point[] = []
     // teaching buildings get first claim on label space

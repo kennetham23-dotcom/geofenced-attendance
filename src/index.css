@@ -102,3 +102,5 @@ details summary { cursor: pointer; }
 .hit-sub { font-size: .72rem; color: var(--muted); }
 .map-results { max-height: 300px; overflow-y: auto; }
 .leaflet-container { font: inherit; }
+.id-input::placeholder { letter-spacing: 0; font-size: 1rem; }
+.bldg-label span { color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000; }
