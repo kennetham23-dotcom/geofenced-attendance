@@ -5,6 +5,7 @@ import { bestFix, compressImage, distanceM, type Fix } from '../lib/geo'
 import { getDeviceId } from '../lib/device'
 import { useAuth } from '../auth'
 import MapPicker from '../components/MapPicker'
+import Loader from '../components/Loader'
 import { Back, Camera, Check, Hash, Pin, X } from '../components/Icons'
 
 export default function CheckIn() {
@@ -75,7 +76,7 @@ export default function CheckIn() {
       <div className="error">{loadErr}</div>
     </div>
   )
-  if (!s) return <p className="muted">Loading…</p>
+  if (!s) return <Loader label="Loading the class" />
 
   if (result?.ok) return (
     <div className="card stack success-card">

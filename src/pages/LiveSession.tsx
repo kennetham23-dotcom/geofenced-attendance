@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
 import MapPicker from '../components/MapPicker'
+import Loader from '../components/Loader'
 import { Back, X } from '../components/Icons'
 
 interface Row {
@@ -101,7 +102,7 @@ export default function LiveSession() {
   }
 
   if (err) return <div className="error">{err}</div>
-  if (!s) return <p className="muted">Loading…</p>
+  if (!s) return <Loader label="Loading the session" />
 
   const pct = enrolled ? Math.min(100, Math.round((100 * rows.length) / enrolled)) : 0
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.distance_m, 0) / rows.length) : null

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, errMsg, type Course } from '../lib/supabase'
 import { useAuth } from '../auth'
+import Loader from '../components/Loader'
 
 export default function LecturerHome() {
   const { session } = useAuth()
@@ -9,11 +10,13 @@ export default function LecturerHome() {
   const [code, setCode] = useState('')
   const [title, setTitle] = useState('')
   const [err, setErr] = useState('')
+  const [loaded, setLoaded] = useState(false)
 
   async function load() {
     const { data } = await supabase.from('courses').select('id,code,title,lecturer_id,join_code')
       .eq('lecturer_id', session!.user.id).order('code')
     setCourses((data ?? []) as Course[])
+    setLoaded(true)
   }
   useEffect(() => { load() }, [])
 
@@ -23,6 +26,8 @@ export default function LecturerHome() {
     if (error) return setErr(errMsg(error))
     setCode(''); setTitle(''); load()
   }
+
+  if (!loaded) return <Loader label="Loading your courses" />
 
   return (
     <div className="stack">

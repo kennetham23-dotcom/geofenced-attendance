@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Course, type Session } from '../lib/supabase'
 import { Calendar, Check } from '../components/Icons'
+import Loader from '../components/Loader'
 
 interface Row { session_id: string; checked_in_at: string; distance_m: number }
 type Tab = 'today' | 'courses' | 'history'
@@ -43,6 +44,8 @@ export default function StudentHome() {
   const open = sessions.filter((s) => new Date(s.starts_at).getTime() <= now && new Date(s.ends_at).getTime() >= now)
   const past = sessions.filter((s) => new Date(s.ends_at).getTime() < now)
   const course = (id: string) => courses.find((c) => c.id === id)
+
+  if (!loaded) return <Loader label="Loading your classes" />
 
   return (
     <div className="stack">

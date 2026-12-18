@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react
 import { AuthProvider, useAuth } from './auth'
 import { supabase } from './lib/supabase'
 import Logo from './components/Logo'
+import Loader from './components/Loader'
 import { Logout } from './components/Icons'
 import Login from './pages/Login'
 import StudentHome from './pages/StudentHome'
@@ -72,7 +73,7 @@ function StudentShell() {
 
 function Shell() {
   const { session, profile, profileChecked, loading } = useAuth()
-  if (loading) return <div className="center muted">Loading…</div>
+  if (loading) return <Loader full />
   // Not signed in: show login on any URL, so a scanned QR link resumes after sign-in.
   if (!session) return <Login />
   if (!profile && profileChecked) return (
@@ -84,7 +85,7 @@ function Shell() {
       </div>
     </div>
   )
-  if (!profile) return <div className="center muted">Loading profile…</div>
+  if (!profile) return <Loader full label="Loading your profile" />
   return profile.role === 'lecturer' || profile.role === 'admin' ? <StaffShell /> : <StudentShell />
 }
 

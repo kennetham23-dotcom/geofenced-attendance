@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Course, type Session, type Profile } from '../lib/supabase'
 import { bestFix, type Fix } from '../lib/geo'
 import MapPicker from '../components/MapPicker'
+import Loader from '../components/Loader'
 import { Back, Pin } from '../components/Icons'
 import { inCampus, loadCampus, type CampusPlace } from '../lib/campus'
 
@@ -115,7 +116,7 @@ export default function CoursePage() {
     a.click()
   }
 
-  if (!course) return <p className="muted">Loading…</p>
+  if (!course) return <Loader label="Loading the course" />
   const count = (sid: string) => att.filter((a) => a.session_id === sid).length
   const now = Date.now()
 
