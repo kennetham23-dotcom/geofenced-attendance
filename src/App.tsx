@@ -71,10 +71,19 @@ function StudentShell() {
 }
 
 function Shell() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, profileChecked, loading } = useAuth()
   if (loading) return <div className="center muted">Loading…</div>
   // Not signed in: show login on any URL, so a scanned QR link resumes after sign-in.
   if (!session) return <Login />
+  if (!profile && profileChecked) return (
+    <div className="center">
+      <div className="card narrow stack" style={{ textAlign: 'center' }}>
+        <h2 style={{ margin: 0 }}>Account not found</h2>
+        <p className="muted small" style={{ margin: 0 }}>This sign-in no longer matches an account. Sign out and sign in again with your index number or staff email.</p>
+        <button className="primary big" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      </div>
+    </div>
+  )
   if (!profile) return <div className="center muted">Loading profile…</div>
   return profile.role === 'lecturer' || profile.role === 'admin' ? <StaffShell /> : <StudentShell />
 }
