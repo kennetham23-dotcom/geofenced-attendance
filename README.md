@@ -33,9 +33,20 @@ The Supabase project (`geo-attendance`) is pinned in `src/lib/supabase.ts`. The 
 
 SPA routing is handled by `vercel.json` and `public/_redirects`.
 
+## Student sign-in (index number only)
+
+Students tap **Student** and type their index number. No email or password.
+
+- The number must be on `public.student_roster` (93 students imported from the AFPEN roster).
+- The first phone that uses an index number is locked to it. Another phone is refused until a lecturer taps **Reset device**, and one phone can't sign in as two students.
+- This is handled by the `student-login` Edge Function (`supabase/functions/student-login`). It checks the roster and the device, then returns a one-time token that the app exchanges for a normal session. No email is sent.
+- Adding students: insert rows into `student_roster` (Supabase table editor or SQL).
+
+Risk to state in a report: anyone who knows a classmate's index number could sign in as them, if they get to it before the real student's first sign-in. After that the device lock blocks them, and every check-in still needs GPS, the rotating code and a selfie.
+
 ## Roles
 
-Everyone signs up as a **student**. To make the first lecturer/admin, run this in the Supabase SQL editor:
+Students sign in by index number (above). Staff create an account on the **Lecturer / staff** tab. To make a lecturer or admin, run this in the Supabase SQL editor:
 
 ```sql
 update public.profiles set role = 'admin'
