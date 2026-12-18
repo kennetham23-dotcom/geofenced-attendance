@@ -49,7 +49,7 @@ function StudentLogin() {
   return (
     <form onSubmit={submit} className="stack">
       <label>Index number
-        <input className="code-input id-input" inputMode="numeric" autoComplete="username" placeholder="e.g. 22012230" required
+        <input className="code-input id-input" inputMode="numeric" autoComplete="username" placeholder="8-digit index number" required
           value={id} onChange={(e) => setId(e.target.value.replace(/\s/g, ''))} />
       </label>
       <button className="primary" disabled={busy || id.length < 4}>{busy ? 'Signing in…' : 'Continue'}</button>
