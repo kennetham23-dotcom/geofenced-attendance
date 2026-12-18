@@ -97,3 +97,11 @@ Every table uses row-level security. Students see only their own data, and lectu
 - **Device binding is per browser:** clearing site data, using private mode or switching browsers creates a new device ID, which gets refused until the lecturer resets it. That is deliberate, but it's not hardware-level.
 - **Indoor GPS** can be ±20–60 m. Use a 50–100 m radius in large buildings.
 - Selfies are stored but not face-matched automatically. Adding face matching is a natural next feature.
+
+
+## Lecturer accounts
+
+- **Invite link (instant):** an admin opens **Lecturers** in the sidebar, creates an invite link (one use, 7 days) and sends it, for example on WhatsApp. Opening `/join/<code>` shows the staff sign-up form; the new account is a lecturer straight away.
+- **Sign up and approve:** anyone can create an account on the *Lecturer / staff* tab. It starts as `pending` and sees only a *Waiting for approval* screen until an admin taps **Approve** (or **Reject**, which deletes it).
+- Sign-up goes through the `staff-signup` edge function, which creates an already-confirmed account, so no confirmation email is sent. Only addresses created by `student-login` ever become students; every other new account starts as `pending`.
+- Admins can also **Remove access** from a lecturer; their courses stay but they can't open them until approved again.

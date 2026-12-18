@@ -13,6 +13,7 @@ import CoursePage from './pages/CoursePage'
 import LiveSession from './pages/LiveSession'
 import FaceSetup from './pages/FaceSetup'
 import StayCheck from './pages/StayCheck'
+import StaffAdmin from './pages/StaffAdmin'
 
 function greeting() {
   const h = new Date().getHours()
@@ -27,11 +28,19 @@ function StaffShell() {
   const { profile } = useAuth()
   const { pathname } = useLocation()
   const onCourses = pathname === '/' || pathname.startsWith('/course')
+  const isAdmin = profile?.role === 'admin'
+  const [waiting, setWaiting] = useState(0)
+  useEffect(() => {
+    if (!isAdmin) return
+    supabase.rpc('list_staff').then(({ data }) =>
+      setWaiting(((data ?? []) as { role: string }[]).filter((r) => r.role === 'pending').length))
+  }, [isAdmin, pathname])
   return (
     <div className="shell">
       <nav className="side" aria-label="Main">
         <Link to="/" className="brand"><Logo /><span>Geo-Attendance</span></Link>
         <Link to="/" className={onCourses ? 'on' : ''}>Courses</Link>
+        {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}>Lecturers{waiting > 0 && <span className="pill live" style={{ marginLeft: 6 }}>{waiting}</span>}</Link>}
         {pathname.startsWith('/live') && <a className="on" aria-current="page">Live session</a>}
         <button className="nav" onClick={signOut}>Sign out</button>
         <div className="who">{profile?.full_name || 'Staff'} · {profile?.role}</div>
@@ -43,6 +52,7 @@ function StaffShell() {
             <Route path="/course/:courseId" element={<CoursePage />} />
             <Route path="/live/:sessionId" element={<LiveSession />} />
             <Route path="/checkin/:sessionId" element={<CheckIn />} />
+            {isAdmin && <Route path="/lecturers" element={<StaffAdmin />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
@@ -106,7 +116,29 @@ function Shell() {
     </div>
   )
   if (!profile) return <Loader full label="Loading your profile" />
+  if (profile.role === 'pending') return <WaitingForApproval />
   return profile.role === 'lecturer' || profile.role === 'admin' ? <StaffShell /> : <StudentShell />
+}
+
+function WaitingForApproval() {
+  const { profile, refreshProfile } = useAuth()
+  const [checking, setChecking] = useState(false)
+  // Check again every 30 s so the app opens by itself once the admin approves.
+  useEffect(() => { const t = setInterval(refreshProfile, 30000); return () => clearInterval(t) }, [refreshProfile])
+  return (
+    <div className="center">
+      <div className="card narrow stack" style={{ textAlign: 'center', alignItems: 'center' }}>
+        <Logo size="lg" />
+        <h2 style={{ margin: 0 }}>Waiting for approval</h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          Thanks{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}. Your lecturer account has been created. The admin needs to approve it before you can open courses. This page opens by itself once you're approved.
+        </p>
+        <button className="primary big" style={{ width: '100%' }} disabled={checking}
+          onClick={async () => { setChecking(true); await refreshProfile(); setChecking(false) }}>{checking ? 'Checking…' : 'Check again'}</button>
+        <button className="linklike small" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      </div>
+    </div>
+  )
 }
 
 export default function App() {

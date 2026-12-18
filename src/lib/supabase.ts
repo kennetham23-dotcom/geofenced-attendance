@@ -8,7 +8,7 @@ const SUPABASE_KEY = 'sb_publishable_uxD_AvIJGzgv0MPHJAXNOw_k-SZ0u84'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
 
-export type Role = 'student' | 'lecturer' | 'admin'
+export type Role = 'student' | 'lecturer' | 'admin' | 'pending'
 
 export interface Profile {
   id: string
@@ -46,6 +46,13 @@ export const SESSION_COLS =
   'id,course_id,title,venue_name,lat,lng,radius_m,starts_at,ends_at,require_selfie,require_code,class_ends_at,stay_check'
 
 /** Supabase RPC errors carry the message raised in SQL — show it as-is. */
+/** Read the friendly { error } message an edge function returns with a non-2xx status. */
+export async function fnError(error: unknown): Promise<string> {
+  const ctx = (error as { context?: Response }).context
+  const body = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null
+  return body?.error ?? errMsg(error)
+}
+
 export function errMsg(e: unknown): string {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: string }).message)
   return String(e)

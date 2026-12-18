@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { supabase, errMsg } from '../lib/supabase'
+import { useLocation } from 'react-router-dom'
+import { supabase, errMsg, fnError } from '../lib/supabase'
 import Logo from '../components/Logo'
 
 export default function Login() {
-  const [who, setWho] = useState<'student' | 'staff'>('student')
+  // Invite links look like /join/<code>; they open the staff sign-up form with the code filled in.
+  const invite = useLocation().pathname.match(/^\/join\/([A-Za-z0-9]{8,20})\/?$/)?.[1] ?? ''
+  const [who, setWho] = useState<'student' | 'staff'>(invite ? 'staff' : 'student')
   return (
     <div className="center">
       <div className="card narrow" style={{ padding: 24 }}>
@@ -17,7 +20,7 @@ export default function Login() {
           <button className={who === 'student' ? 'on' : ''} onClick={() => setWho('student')}>Student</button>
           <button className={who === 'staff' ? 'on' : ''} onClick={() => setWho('staff')}>Lecturer / staff</button>
         </div>
-        {who === 'student' ? <StudentLogin /> : <StaffLogin />}
+        {who === 'student' ? <StudentLogin /> : <StaffLogin invite={invite} />}
       </div>
     </div>
   )
@@ -35,12 +38,7 @@ function StudentLogin() {
       const { data, error } = await supabase.functions.invoke('student-login', {
         body: { student_id: id.trim() },
       })
-      if (error) {
-        // the function returns a friendly message in the JSON body
-        const ctx = (error as { context?: Response }).context
-        const body = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null
-        throw new Error(body?.error ?? errMsg(error))
-      }
+      if (error) throw new Error(await fnError(error)) // friendly message from the function
       const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' })
       if (vErr) throw vErr
     } catch (e) {
@@ -63,8 +61,8 @@ function StudentLogin() {
   )
 }
 
-function StaffLogin() {
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+function StaffLogin({ invite }: { invite: string }) {
+  const [mode, setMode] = useState<'in' | 'up'>(invite ? 'up' : 'in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
@@ -79,12 +77,13 @@ function StaffLogin() {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
       } else {
-        const { data, error } = await supabase.auth.signUp({
-          email, password,
-          options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin },
+        const { error } = await supabase.functions.invoke('staff-signup', {
+          body: { full_name: fullName, email, password, invite: invite || undefined },
         })
-        if (error) throw error
-        if (!data.session) setMsg({ ok: true, text: 'Account created. Confirm your email, then ask the admin to give you lecturer access.' })
+        if (error) throw new Error(await fnError(error))
+        const { error: sErr } = await supabase.auth.signInWithPassword({ email, password })
+        if (sErr) throw sErr
+        if (invite) window.history.replaceState(null, '', '/')
       }
     } catch (e) {
       setMsg({ ok: false, text: errMsg(e) })
@@ -95,12 +94,14 @@ function StaffLogin() {
 
   return (
     <form onSubmit={submit} className="stack">
+      {invite && mode === 'up' && <div className="pill live" style={{ alignSelf: 'flex-start' }}>You've been invited as a lecturer</div>}
       {mode === 'up' && <label>Full name<input required value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>}
       <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label>Password<input type="password" required minLength={6} autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+      <label>Password<input type="password" required minLength={mode === 'up' ? 8 : 6} autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
         value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
       {msg && <div className={msg.ok ? 'ok' : 'error'}>{msg.text}</div>}
+      {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>The admin approves new lecturer accounts before they can be used. Got an invite link? Open it instead and you're in straight away.</p>}
       <button type="button" className="linklike small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New lecturer? Create a staff account' : 'Have an account? Sign in'}
       </button>
