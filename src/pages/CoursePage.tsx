@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Course, type Session, type Profile } from '../lib/supabase'
 import { bestFix, type Fix } from '../lib/geo'
 import MapPicker from '../components/MapPicker'
-import { inCampus } from '../lib/campus'
+import { inCampus, loadCampus, type CampusPlace } from '../lib/campus'
 
 interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
 interface Att { session_id: string; student_id: string }
@@ -58,6 +58,14 @@ export default function CoursePage() {
     catch (e) { setErr(errMsg(e)) } finally { setLocating(false) }
   }
 
+  // tapping a campus building: centre on it, size the circle to the building, and name the venue after it
+  function pickPlace(p: CampusPlace) {
+    setFix(null)
+    setManual({ lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) })
+    setRadius(Math.min(150, Math.max(25, p.radius_m ?? 40)))
+    setVenueName(p.name)
+  }
+
   function pickVenue(id: string) {
     const v = venues.find((x) => x.id === id)
     if (!v) return
@@ -77,7 +85,9 @@ export default function CoursePage() {
     }).select('id').single()
     if (error) return setErr(errMsg(error))
     // save as a shared campus venue (ignored if a venue with that name already exists)
-    if (venueName.trim() && !venues.some((v) => v.name.toLowerCase() === venueName.trim().toLowerCase()))
+    const campusNames = new Set((await loadCampus().catch(() => ({ places: [] as CampusPlace[] }))).places.map((p) => p.name.toLowerCase()))
+    if (venueName.trim() && !campusNames.has(venueName.trim().toLowerCase())
+        && !venues.some((v) => v.name.toLowerCase() === venueName.trim().toLowerCase()))
       await supabase.from('venues').insert({ name: venueName.trim(), lat, lng, radius_m: radius })
     nav(`/live/${data.id}`)
   }
@@ -119,7 +129,7 @@ export default function CoursePage() {
         <form onSubmit={start} className="stack">
           <div className="inline">
             <input placeholder="Title (e.g. Week 3 lecture)" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <input placeholder="Room / venue name, e.g. JQB 23" value={venueName} onChange={(e) => setVenueName(e.target.value)} list="venues" />
+            <input placeholder="Venue, e.g. JQB 23 (tap a building to fill)" value={venueName} onChange={(e) => setVenueName(e.target.value)} list="venues" />
             <datalist id="venues">{venues.map((v) => <option key={v.id} value={v.name} />)}</datalist>
             {venues.length > 0 && (
               <select onChange={(e) => pickVenue(e.target.value)} defaultValue="">
@@ -134,6 +144,7 @@ export default function CoursePage() {
             onChange={(p) => { setFix(null); setManual({ lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) }) }}
             venues={venues}
             onPickVenue={(v) => pickVenue(v.id)}
+            onPickPlace={pickPlace}
           />
           <div className="inline">
             <button type="button" onClick={useHere} disabled={locating}>{locating ? 'Locating…' : '📍 Use my current location'}</button>

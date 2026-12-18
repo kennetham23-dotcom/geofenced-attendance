@@ -10,7 +10,14 @@ Location-verified class attendance. A lecturer starts a session from the classro
 | Selfie | A photo uploaded to the student's private folder (can be switched off per session) |
 | One device | First check-in ties the account to that browser; other devices are refused, and one phone can't check in for two students. The lecturer can reset it |
 
-Built for the **University of Ghana, Legon** campus only: the map can't leave the campus, search only returns places on campus, and the database rejects class locations outside it (`public.in_ug_campus`, matching `src/lib/campus.ts`).
+Built for the **University of Ghana, Legon** campus only.
+
+### Campus map
+- The official campus outline and about 270 named campus buildings (lecture halls, departments, halls, libraries), about 200 of them with footprints, come from OpenStreetMap. They're copied into Supabase (`campus_places`, `campus_meta`) by the `campus-sync` Edge Function, so the map and search don't depend on OpenStreetMap being up.
+- Lecturers **tap a building** (or search "JQB", "Great Hall", "N Block"…) to set the venue. The check-in circle is sized to the building automatically, and the slider adjusts it.
+- Outside the campus is greyed out and can't be picked. The database enforces the same rule against the real outline (`public.on_ug_campus`, with 50 m tolerance), not only the bounding box.
+- The student check-in page shows the class area and the student's position. The lecturer's live page shows where each student checked in.
+- **Refresh campus data** (e.g. after OpenStreetMap edits): open `https://fuxlcxrouvaszqzcwpln.supabase.co/functions/v1/campus-sync` in a browser. It runs at most once an hour.
 
 Stack: React + Vite (installable PWA) + Leaflet maps (Esri satellite and OpenStreetMap, no API key) + Supabase (Postgres, Auth, Storage). Backend project: `geo-attendance` (`fuxlcxrouvaszqzcwpln`).
 

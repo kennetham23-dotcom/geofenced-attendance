@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
+import MapPicker from '../components/MapPicker'
 
 interface Row {
   id: string; student_id: string; checked_in_at: string; distance_m: number; accuracy_m: number | null; selfie_path: string | null
+  lat: number; lng: number
   profiles: { full_name: string; index_number: string | null } | null
 }
 
@@ -22,6 +24,8 @@ export default function LiveSession() {
   photosRef.current = photos
 
   const live = s ? Date.now() < new Date(s.ends_at).getTime() : false
+  const dots = useMemo(() => rows.map((r) => ({ lat: r.lat, lng: r.lng, label: `${r.profiles?.full_name ?? 'Student'} · ${Math.round(r.distance_m)} m` })), [rows])
+  const classSpot = useMemo(() => (s ? { lat: s.lat, lng: s.lng } : null), [s?.lat, s?.lng])
 
   useEffect(() => {
     supabase.from('sessions').select(SESSION_COLS).eq('id', sessionId).single()
@@ -53,7 +57,7 @@ export default function LiveSession() {
     if (!s) return
     const load = async () => {
       const { data } = await supabase.from('attendance')
-        .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,profiles(full_name,index_number)')
+        .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,lat,lng,profiles(full_name,index_number)')
         .eq('session_id', s.id).order('checked_in_at', { ascending: false })
       const list = (data ?? []) as unknown as Row[]
       setRows(list)
@@ -131,6 +135,12 @@ export default function LiveSession() {
           ))}
         </section>
       </div>
+
+      <section className="card">
+        <h2>Where students checked in</h2>
+        <MapPicker value={classSpot} radius={s.radius_m} height={300} dots={dots} />
+        <p className="small muted">Green circle: check-in area. Green dots: each student's GPS position when they checked in.</p>
+      </section>
     </div>
   )
 }
