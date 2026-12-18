@@ -25,7 +25,7 @@ Stack: React + Vite (installable PWA) + Leaflet maps (Esri satellite and OpenStr
 
 The design is "Campus Fresh": navy #1E3A8A and lemon #FACC15 on a soft blue-grey background, Plus Jakarta Sans, and rounded cards. It's defined in `src/index.css`.
 
-**School of Engineering Sciences logo:** put the official file at `public/ses-logo.png`. It then appears in the sign-in screen, the student header and the lecturer sidebar. Until that file exists, a neutral pin mark is shown (`src/components/Logo.tsx`). Check with SES that the app may use the logo.
+**School of Engineering Sciences logo:** `public/ses-logo.png` (256 px, transparent corners). It appears on the sign-in screen, in the student header and in the lecturer sidebar. If the file is missing, a neutral pin mark is shown instead (`src/components/Logo.tsx`). Replace the file to update it everywhere.
 
 ## Run locally
 
