@@ -103,12 +103,44 @@ function StaffLogin({ invite }: { invite: string }) {
       <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
       {msg && <div className={msg.ok ? 'ok' : 'error'}>{msg.text}</div>}
       {mode === 'in' && (forgot
-        ? <div className="card" style={{ background: 'var(--tint)', boxShadow: 'none' }}><p className="small" style={{ margin: 0 }}>Contact the Geo-Attendance admin and ask for a password reset link. Open the link they send you to choose a new password.</p></div>
+        ? <ForgotPassword email={email} />
         : <button type="button" className="linklike small" onClick={() => setForgot(true)}>Forgot password?</button>)}
       {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>The admin approves new lecturer accounts before they can be used. Got an invite link? Open it instead and you're in straight away.</p>}
       <button type="button" className="linklike small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New lecturer? Create a staff account' : 'Have an account? Sign in'}
       </button>
     </form>
+  )
+}
+
+function ForgotPassword({ email: initial }: { email: string }) {
+  const [email, setEmail] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [err, setErr] = useState('')
+
+  async function send() {
+    setErr('')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErr('Enter your email address first')
+    setBusy(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/set-password` })
+    setBusy(false)
+    if (error) setErr(/rate limit/i.test(error.message) ? 'Too many emails were sent. Wait a few minutes and try again.' : errMsg(error))
+    else setSent(true)
+  }
+
+  return (
+    <div className="card stack" style={{ background: 'var(--tint)', boxShadow: 'none' }}>
+      {sent ? (
+        <p className="small" style={{ margin: 0 }}>If <b>{email.trim()}</b> has a staff account, we've emailed it a link to choose a new password. Check your inbox and spam folder. No email? Contact the Geo-Attendance admin for a reset link.</p>
+      ) : (
+        <>
+          <p className="small" style={{ margin: 0 }}>We'll email you a link to choose a new password.</p>
+          <input type="email" placeholder="Your staff email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button type="button" className="primary" disabled={busy} onClick={send}>{busy ? 'Sending…' : 'Email me a reset link'}</button>
+          {err && <div className="error">{err}</div>}
+        </>
+      )}
+    </div>
   )
 }

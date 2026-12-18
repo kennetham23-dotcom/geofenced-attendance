@@ -15,6 +15,7 @@ import FaceSetup from './pages/FaceSetup'
 import StayCheck from './pages/StayCheck'
 import StaffAdmin from './pages/StaffAdmin'
 import ResetPassword from './pages/ResetPassword'
+import SetPassword from './pages/SetPassword'
 
 function greeting() {
   const h = new Date().getHours()
@@ -104,9 +105,12 @@ function StudentShell() {
 
 function Shell() {
   const { session, profile, profileChecked, loading } = useAuth()
-  const resetCode = useLocation().pathname.match(/^\/reset\/([A-Za-z0-9]{12,24})\/?$/)?.[1]
+  const { pathname } = useLocation()
+  const resetCode = pathname.match(/^\/reset\/([A-Za-z0-9]{12,24})\/?$/)?.[1]
   if (resetCode) return <ResetPassword code={resetCode} />
   if (loading) return <Loader full />
+  // Landing page for the invite and forgot-password emails.
+  if (pathname === '/set-password') return <SetPassword />
   // Not signed in: show login on any URL, so a scanned QR link resumes after sign-in.
   if (!session) return <Login />
   if (!profile && profileChecked) return (

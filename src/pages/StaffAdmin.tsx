@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { supabase, errMsg } from '../lib/supabase'
+import { supabase, errMsg, fnError } from '../lib/supabase'
 import { useAuth } from '../auth'
 import Loader from '../components/Loader'
 
-interface StaffRow { id: string; full_name: string; email: string; role: 'pending' | 'lecturer' | 'admin'; created_at: string }
+interface StaffRow { id: string; full_name: string; email: string; role: 'pending' | 'lecturer' | 'admin'; created_at: string; invite_pending: boolean }
 interface Invite {
   id: string; code: string; note: string; created_at: string; expires_at: string
   used_by: string | null; used_at: string | null; revoked: boolean
@@ -23,6 +23,9 @@ export default function StaffAdmin() {
   const [fresh, setFresh] = useState<string | null>(null)
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState('')
+  const [invName, setInvName] = useState('')
+  const [invEmail, setInvEmail] = useState('')
+  const [sent, setSent] = useState('')
   const [reset, setReset] = useState<{ name: string; url: string } | null>(null)
 
   async function load() {
@@ -51,6 +54,14 @@ export default function StaffAdmin() {
     setBusy('')
     if (error) return setErr(errMsg(error))
     setFresh(data as string); setNote(''); load()
+  }
+
+  async function emailInvite(e: FormEvent) {
+    e.preventDefault(); setErr(''); setSent(''); setBusy('email')
+    const { error } = await supabase.functions.invoke('invite-lecturer', { body: { full_name: invName.trim(), email: invEmail.trim() } })
+    setBusy('')
+    if (error) return setErr(await fnError(error))
+    setSent(invEmail.trim()); setInvName(''); setInvEmail(''); load()
   }
 
   async function copyText(key: string, url: string) {
@@ -107,8 +118,23 @@ export default function StaffAdmin() {
       )}
 
       <section className="card stack">
-        <h2 style={{ margin: 0 }}>Invite a lecturer</h2>
-        <p className="muted small" style={{ margin: 0 }}>Each link works once and expires after 7 days. Whoever opens it can create a lecturer account straight away, so send it only to the person it's for.</p>
+        <h2 style={{ margin: 0 }}>Invite a lecturer by email</h2>
+        <p className="muted small" style={{ margin: 0 }}>They get an email with a link to choose their password, then they're in as a lecturer. Sent from the app's email address.</p>
+        <form onSubmit={emailInvite} className="stack">
+          <div className="row" style={{ borderBottom: 0, padding: 0, flexWrap: 'wrap' }}>
+            <input style={{ flex: '1 1 180px' }} placeholder="Full name, e.g. Dr Kwame Mensah" required minLength={3} maxLength={80}
+              value={invName} onChange={(e) => setInvName(e.target.value)} />
+            <input style={{ flex: '1 1 220px' }} type="email" placeholder="Their email" required maxLength={120}
+              value={invEmail} onChange={(e) => setInvEmail(e.target.value)} />
+            <button className="primary" disabled={busy === 'email'}>{busy === 'email' ? 'Sending…' : 'Send invite'}</button>
+          </div>
+        </form>
+        {sent && <div className="pill ok" style={{ alignSelf: 'flex-start' }}>Invite sent to {sent} ✓</div>}
+      </section>
+
+      <section className="card stack">
+        <h2 style={{ margin: 0 }}>Or share an invite link</h2>
+        <p className="muted small" style={{ margin: 0 }}>For sending on WhatsApp instead of email. Each link works once and expires after 7 days. Whoever opens it can create a lecturer account straight away, so send it only to the person it's for.</p>
         <form onSubmit={makeInvite} className="row" style={{ borderBottom: 0, padding: 0, flexWrap: 'wrap' }}>
           <input style={{ flex: '1 1 200px' }} placeholder="Who is it for? (optional, e.g. Dr Mensah)" maxLength={80}
             value={note} onChange={(e) => setNote(e.target.value)} />
@@ -150,14 +176,18 @@ export default function StaffAdmin() {
           <div className="row" key={p.id} style={{ flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700 }}>{p.full_name || '(no name)'} {p.id === session?.user.id && <span className="small muted">(you)</span>}</div>
-              <div className="small muted" style={{ wordBreak: 'break-all' }}>{p.email}</div>
+              <div className="small muted" style={{ wordBreak: 'break-all' }}>{p.email}{p.invite_pending && ' · invite emailed, not joined yet'}</div>
             </div>
             <div className="row" style={{ borderBottom: 0, padding: 0 }}>
-              <span className={`pill ${p.role === 'admin' ? 'live' : ''}`}>{p.role === 'admin' ? 'Admin' : 'Lecturer'}</span>
-              {p.id !== session?.user.id && (
+              <span className={`pill ${p.role === 'admin' ? 'live' : p.invite_pending ? 'closed' : ''}`}>{p.role === 'admin' ? 'Admin' : p.invite_pending ? 'Invited' : 'Lecturer'}</span>
+              {p.invite_pending && (
+                <button className="danger" disabled={!!busy}
+                  onClick={() => act(p.id, () => supabase.rpc('cancel_email_invite', { p_user: p.id }), `Cancel the invite for ${p.email}? The link in their email will stop working.`)}>Cancel invite</button>
+              )}
+              {p.id !== session?.user.id && !p.invite_pending && (
                 <button disabled={!!busy} onClick={() => makeReset(p)}>{busy === 'reset-' + p.id ? 'Creating…' : 'Reset password'}</button>
               )}
-              {p.role === 'lecturer' && (
+              {p.role === 'lecturer' && !p.invite_pending && (
                 <button className="danger" disabled={!!busy}
                   onClick={() => act(p.id, () => supabase.rpc('remove_lecturer', { p_user: p.id }),
                     `Remove lecturer access for ${p.full_name || p.email}? Their courses stay, but they can't open them until you approve them again.`)}>Remove access</button>
