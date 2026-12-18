@@ -5,6 +5,7 @@ import { bestFix, compressImage, distanceM, type Fix } from '../lib/geo'
 import { getDeviceId } from '../lib/device'
 import { useAuth } from '../auth'
 import MapPicker from '../components/MapPicker'
+import { Back, Camera, Check, Hash, Pin, X } from '../components/Icons'
 
 export default function CheckIn() {
   const { sessionId = '' } = useParams()
@@ -19,6 +20,7 @@ export default function CheckIn() {
   const [photo, setPhoto] = useState<Blob | null>(null)
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editCode, setEditCode] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
@@ -67,15 +69,20 @@ export default function CheckIn() {
     }
   }
 
-  if (loadErr) return <div className="card stack"><div className="error">{loadErr}</div><Link to="/">← Home</Link></div>
+  if (loadErr) return (
+    <div className="stack">
+      <Link to="/" className="inline small"><Back size={16} /> Home</Link>
+      <div className="error">{loadErr}</div>
+    </div>
+  )
   if (!s) return <p className="muted">Loading…</p>
 
   if (result?.ok) return (
     <div className="card stack success-card">
-      <div className="big-check">✓</div>
-      <h2>Checked in</h2>
-      <p>{result.text}</p>
-      <Link className="btn" to="/">Done</Link>
+      <div className="big-check"><Check size={40} /></div>
+      <h1>You're checked in</h1>
+      <p className="muted" style={{ margin: 0 }}>{result.text}</p>
+      <Link className="btn primary big" to="/" style={{ alignSelf: 'stretch' }}>Done</Link>
     </div>
   )
 
@@ -84,52 +91,81 @@ export default function CheckIn() {
   const closed = now > new Date(s.ends_at).getTime()
   const d = fix ? distanceM(fix, s) : null
   const inside = d !== null && d <= s.radius_m
-  const ready = !!fix && (!s.require_code || code.trim().length === 6) && (!s.require_selfie || !!photo)
+  const codeOk = !s.require_code || code.trim().length === 6
+  const ready = !!fix && codeOk && (!s.require_selfie || !!photo)
+  const closes = new Date(s.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+  const missing = !fix ? (locating ? 'Getting your location…' : 'Tap Location to find you')
+    : !codeOk ? 'Enter the 6-digit class code'
+    : s.require_selfie && !photo ? 'Take your selfie to unlock check-in'
+    : !inside ? 'You seem to be outside the class area. You can still try.'
+    : 'All set. Tap to check in.'
 
   return (
     <div className="stack">
-      <Link to="/" className="small">← Home</Link>
-      <h1>{s.title || 'Class check-in'}</h1>
-      <p className="muted">{s.venue_name || 'Class location'} · within {s.radius_m} m</p>
-      {(notOpen || closed) && <div className="error">{notOpen ? 'Check-in has not opened yet.' : 'Check-in for this session has closed.'}</div>}
+      <Link to="/" className="inline small"><Back size={16} /> Home</Link>
 
-      <section className="card step">
-        <h3><span className="n">1</span> Your location</h3>
-        {locating && <p className="muted">Getting a precise GPS fix… (stay still, near a window helps)</p>}
-        {locErr && <div className="error">{locErr}</div>}
-        {fix && (
-          <p className={inside ? 'ok' : 'error'}>
-            {inside ? '✓ You are inside the class area' : '✗ You appear to be outside the class area'} — {Math.round(d!)} m away, GPS ±{Math.round(fix.accuracy)} m
-          </p>
-        )}
-        <MapPicker value={{ lat: s.lat, lng: s.lng }} radius={s.radius_m} me={fix} height={240} />
-        <p className="small muted">Green circle: class area. Blue dot: you.</p>
-        <button onClick={locate} disabled={locating}>{fix ? 'Refresh location' : 'Get location'}</button>
+      <section className="hero">
+        <div className="inline">
+          {notOpen ? <span className="pill closed">Not open yet</span> : closed ? <span className="pill closed">Closed</span> : <span className="pill live">Open now</span>}
+          <span className="sub">closes {closes}</span>
+        </div>
+        <div>
+          <h1>{s.title || 'Class check-in'}</h1>
+          <div className="sub" style={{ marginTop: 4 }}>{s.venue_name || 'Class location'} · within {s.radius_m} m</div>
+        </div>
+        <MapPicker value={{ lat: s.lat, lng: s.lng }} radius={s.radius_m} me={fix} height={190} />
       </section>
 
-      {s.require_code && (
-        <section className="card step">
-          <h3><span className="n">2</span> Class code</h3>
-          <p className="muted small">Scan the QR on the screen with your camera, or type the 6-digit code shown. It changes every 30 seconds.</p>
-          <input className="code-input" inputMode="numeric" maxLength={6} placeholder="••••••" value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-        </section>
-      )}
+      {(notOpen || closed) && <div className="error">{notOpen ? 'Check-in has not opened yet.' : 'Check-in for this session has closed.'}</div>}
+      {locErr && <div className="error">{locErr}</div>}
 
-      {s.require_selfie && (
-        <section className="card step">
-          <h3><span className="n">{s.require_code ? 3 : 2}</span> Selfie</h3>
-          {preview && <img src={preview} className="selfie" alt="Your selfie" />}
-          <label className="btn">
-            {photo ? 'Retake selfie' : 'Take selfie'}
+      <div className="tiles">
+        <button type="button" className={`tile${!fix ? ' todo' : inside ? '' : ' bad'}`} onClick={locate} disabled={locating}
+          aria-label={fix ? 'Refresh location' : 'Get location'}>
+          <span className="ic">{!fix ? <Pin size={16} /> : inside ? <Check /> : <X />}</span>
+          <span className="t">Location</span>
+          <span className="v">{locating ? 'Locating…' : fix ? `${Math.round(d!)} m · ±${Math.round(fix.accuracy)} m` : 'Tap to find me'}</span>
+        </button>
+        {s.require_code && (
+          <button type="button" className={`tile${codeOk ? '' : ' todo'}`} aria-label="Edit class code"
+            onClick={() => { setEditCode(true); setTimeout(() => document.getElementById('class-code')?.focus(), 0) }}>
+            <span className="ic">{codeOk ? <Check /> : <Hash />}</span>
+            <span className="t">Code</span>
+            <span className="v">{codeOk ? `${code.slice(0, 3)} ${code.slice(3)}` : 'Type or scan'}</span>
+          </button>
+        )}
+        {s.require_selfie && (
+          <label className={`tile${photo ? '' : ' todo'}`} style={{ cursor: 'pointer' }}>
+            <span className="ic">{photo ? <Check /> : <Camera />}</span>
+            <span className="t">Selfie</span>
+            <span className="v">{photo ? 'Tap to retake' : 'Tap to take'}</span>
             <input hidden type="file" accept="image/*" capture="user" onChange={(e) => onPhoto(e.target.files?.[0])} />
           </label>
+        )}
+      </div>
+
+      {s.require_code && (!codeOk || editCode) && (
+        <section className="card">
+          <label htmlFor="class-code">Class code
+            <span className="small muted" style={{ fontWeight: 500 }}>Scan the QR on the screen with your camera, or type the 6 digits. It changes every 30 seconds.</span>
+          </label>
+          <input id="class-code" className="code-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••" value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ marginTop: 10 }} />
         </section>
       )}
 
-      <button className="primary big" disabled={!ready || busy || notOpen || closed} onClick={submit}>
-        {busy ? 'Checking in…' : 'Check in'}
-      </button>
+      {preview && (
+        <div className="inline small muted"><img src={preview} className="selfie" alt="Your selfie" /> Selfie ready. Only your lecturer sees it.</div>
+      )}
+
+      <div className="round-wrap">
+        <button className="round" disabled={!ready || busy || notOpen || closed} onClick={submit}>
+          <Pin size={30} />
+          {busy ? 'Checking…' : 'Check in'}
+        </button>
+        <div className="small muted" style={{ textAlign: 'center' }}>{missing}</div>
+      </div>
       {result && !result.ok && <div className="error">{result.text}</div>}
     </div>
   )

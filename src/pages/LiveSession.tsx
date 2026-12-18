@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
 import MapPicker from '../components/MapPicker'
+import { Back, X } from '../components/Icons'
 
 interface Row {
   id: string; student_id: string; checked_in_at: string; distance_m: number; accuracy_m: number | null; selfie_path: string | null
@@ -19,6 +20,8 @@ export default function LiveSession() {
   const [rows, setRows] = useState<Row[]>([])
   const [photos, setPhotos] = useState<Record<string, string>>({})
   const [err, setErr] = useState('')
+  const [enrolled, setEnrolled] = useState<number | null>(null)
+  const [courseCode, setCourseCode] = useState('')
   const [, tick] = useState(0)
   const photosRef = useRef(photos)
   photosRef.current = photos
@@ -31,6 +34,14 @@ export default function LiveSession() {
     supabase.from('sessions').select(SESSION_COLS).eq('id', sessionId).single()
       .then(({ data, error }) => (error ? setErr(errMsg(error)) : setS(data as Session)))
   }, [sessionId])
+
+  // class size + course code for the header and progress ring
+  useEffect(() => {
+    if (!s) return
+    supabase.from('enrollments').select('student_id', { count: 'exact', head: true }).eq('course_id', s.course_id)
+      .then(({ count }) => setEnrolled(count ?? null))
+    supabase.from('courses').select('code').eq('id', s.course_id).single().then(({ data }) => setCourseCode(data?.code ?? ''))
+  }, [s?.course_id])
 
   // rotating code
   useEffect(() => {
@@ -92,54 +103,76 @@ export default function LiveSession() {
   if (err) return <div className="error">{err}</div>
   if (!s) return <p className="muted">Loading…</p>
 
+  const pct = enrolled ? Math.min(100, Math.round((100 * rows.length) / enrolled)) : 0
+  const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.distance_m, 0) / rows.length) : null
+  const closes = new Date(s.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const tints = ['#DBEAFE', '#FEF9C3', '#DCFCE7', '#FCE7F3']
+  const initials = (n?: string) => (n ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+
   return (
     <div className="stack">
-      <Link to={`/course/${s.course_id}`} className="small">← Course</Link>
-      <div className="row">
-        <h1>{s.title || 'Class session'} {live ? <span className="pill live">LIVE</span> : <span className="pill">Closed</span>}</h1>
-        <div className="inline tight">
-          <button onClick={extend}>+10 min</button>
-          {live && <button className="danger" onClick={endNow}>End check-in</button>}
+      <Link to={`/course/${s.course_id}`} className="inline small"><Back size={16} /> Course</Link>
+      <div className="inline" style={{ alignItems: 'flex-end' }}>
+        <div className="grow">
+          <div className="inline">
+            {live ? <span className="pill live">Live</span> : <span className="pill closed">Closed</span>}
+            <span className="small muted">{live ? `closes ${closes}` : `closed ${closes}`} · {s.venue_name || 'Class location'} · {s.radius_m} m{s.require_selfie ? ' · selfie on' : ''}</span>
+          </div>
+          <h1 style={{ marginTop: 6 }}>{courseCode && `${courseCode} · `}{s.title || 'Class session'}</h1>
         </div>
+        <button onClick={extend}>+10 min</button>
+        {live && <button className="primary" onClick={endNow}>End check-in</button>}
       </div>
-      <p className="muted">
-        {s.venue_name || 'Class location'} · {s.radius_m} m radius · closes {new Date(s.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        {s.require_selfie && ' · selfie required'}
-      </p>
 
       <div className="live-grid">
-        {live && s.require_code && (
+        {live && s.require_code ? (
           <section className="card qr-card">
-            {qr && <img src={qr} alt="Check-in QR code" className="qr" />}
+            {qr ? <img src={qr} alt="Check-in QR code" className="qr" /> : <div className="qr" style={{ aspectRatio: '1' }} />}
             <div className="big-code">{code.slice(0, 3)} {code.slice(3)}</div>
             <div className="bar"><div style={{ width: `${(left / 30) * 100}%` }} /></div>
-            <p className="small muted">Scan with your phone camera · new code in {left}s</p>
+            <p className="small muted" style={{ margin: 0 }}>Scan with the phone camera · new code in {left}s</p>
+          </section>
+        ) : (
+          <section className="card empty">
+            <h2 style={{ marginBottom: 4 }}>{live ? 'No code needed' : 'Check-in closed'}</h2>
+            <p className="small" style={{ margin: 0 }}>{live ? 'Students only need location (and a selfie if required).' : 'Tap +10 min to reopen it.'}</p>
           </section>
         )}
-        <section className="card">
-          <h2>Present ({rows.length})</h2>
-          {rows.length === 0 && <p className="muted">Waiting for check-ins…</p>}
-          {rows.map((r) => (
-            <div key={r.id} className="row">
-              <div className="inline tight">
-                {r.selfie_path && (photos[r.selfie_path]
-                  ? <a href={photos[r.selfie_path]} target="_blank"><img src={photos[r.selfie_path]} className="thumb" alt="" /></a>
-                  : <div className="thumb" />)}
-                <div>
-                  <b>{r.profiles?.full_name}</b> <span className="muted small">{r.profiles?.index_number}</span>
-                  <div className="small muted">{new Date(r.checked_in_at).toLocaleTimeString()} · {Math.round(r.distance_m)} m{r.accuracy_m ? ` (±${Math.round(r.accuracy_m)})` : ''}</div>
-                </div>
-              </div>
-              <button className="small-btn" onClick={() => remove(r)}>Remove</button>
+
+        <div className="stack">
+          <section className="card inline" style={{ gap: 18, flexWrap: 'nowrap' }}>
+            <div className="ring" style={{ background: `conic-gradient(#16A34A 0 ${pct}%, #E2E8F0 ${pct}% 100%)` }}><div>{enrolled ? `${pct}%` : rows.length}</div></div>
+            <div className="grow">
+              <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{rows.length}{enrolled !== null && ` of ${enrolled}`} here</div>
+              <div className="small muted">{avg !== null ? `average ${avg} m from the venue` : 'Waiting for the first check-in…'}</div>
             </div>
-          ))}
-        </section>
+          </section>
+
+          <section className="card">
+            {rows.length === 0 && <p className="muted small" style={{ margin: 0 }}>Students appear here the moment they check in.</p>}
+            <div className="people">
+              {rows.map((r, i) => (
+                <div key={r.id} className="person">
+                  {r.selfie_path && photos[r.selfie_path]
+                    ? <a href={photos[r.selfie_path]} target="_blank" rel="noreferrer" className="avatar" aria-label={`Selfie of ${r.profiles?.full_name}`}><img src={photos[r.selfie_path]} alt="" /></a>
+                    : <div className="avatar" style={{ background: tints[i % 4] }}>{initials(r.profiles?.full_name)}</div>}
+                  <div className="grow" title={r.profiles?.index_number ?? undefined}>
+                    <div className="nm">{r.profiles?.full_name ?? 'Student'}</div>
+                    <div className="meta">{Math.round(r.distance_m)} m{r.accuracy_m ? ` · ±${Math.round(r.accuracy_m)} m` : ''}</div>
+                  </div>
+                  <span className="time-pill">{new Date(r.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  <button className="x-btn" aria-label={`Remove ${r.profiles?.full_name}'s check-in`} onClick={() => remove(r)}><X size={12} /></button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
       </div>
 
       <section className="card">
         <h2>Where students checked in</h2>
-        <MapPicker value={classSpot} radius={s.radius_m} height={300} dots={dots} />
-        <p className="small muted">Green circle: check-in area. Green dots: each student's GPS position when they checked in.</p>
+        <MapPicker value={classSpot} radius={s.radius_m} height={320} dots={dots} />
+        <p className="small muted" style={{ margin: 0 }}>Green circle: check-in area. Green dots: each student's position when they checked in.</p>
       </section>
     </div>
   )

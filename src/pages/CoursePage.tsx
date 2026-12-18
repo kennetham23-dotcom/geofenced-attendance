@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Course, type Session, type Profile } from '../lib/supabase'
 import { bestFix, type Fix } from '../lib/geo'
 import MapPicker from '../components/MapPicker'
+import { Back, Pin } from '../components/Icons'
 import { inCampus, loadCampus, type CampusPlace } from '../lib/campus'
 
 interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
@@ -120,9 +121,15 @@ export default function CoursePage() {
 
   return (
     <div className="stack">
-      <Link to="/" className="small">← Courses</Link>
+      <Link to="/" className="inline small"><Back size={16} /> Courses</Link>
       <h1>{course.code} <span className="muted">{course.title}</span></h1>
-      <div className="card join-banner">Students join with code <code className="big-code">{course.join_code}</code></div>
+      <section className="hero join-banner" style={{ flexDirection: 'row' }}>
+        <div className="grow">
+          <div className="sub">Students join this course with the code</div>
+          <div style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '.12em', color: 'var(--lemon)' }}>{course.join_code}</div>
+        </div>
+        <span className="pill live">{students.length} joined</span>
+      </section>
 
       <section className="card">
         <h2>Start a class session</h2>
@@ -147,10 +154,10 @@ export default function CoursePage() {
             onPickPlace={pickPlace}
           />
           <div className="inline">
-            <button type="button" onClick={useHere} disabled={locating}>{locating ? 'Locating…' : '📍 Use my current location'}</button>
+            <button type="button" onClick={useHere} disabled={locating}><Pin size={16} />{locating ? 'Locating…' : 'Use my current location'}</button>
             {fix && <span className="small muted">GPS accuracy ±{Math.round(fix.accuracy)} m{fix.accuracy > 30 ? ' (consider a larger radius)' : ''}</span>}
           </div>
-          <label>Check-in radius: <b>{radius} m</b>
+          <label><span>Check-in radius · <span style={{ color: 'var(--navy)' }}>{radius} m</span></span>
             <input type="range" min={10} max={300} step={5} value={Math.min(radius, 300)} onChange={(e) => setRadius(+e.target.value)} />
           </label>
           <details className="small">
@@ -165,7 +172,7 @@ export default function CoursePage() {
             <label>Open for <input type="number" min={1} max={300} value={minutes} onChange={(e) => setMinutes(+e.target.value)} /> min</label>
             <label className="check"><input type="checkbox" checked={selfie} onChange={(e) => setSelfie(e.target.checked)} /> Require selfie</label>
           </div>
-          <button className="primary">Start session & show QR</button>
+          <button className="primary big">Start session & show QR</button>
           {err && <div className="error">{err}</div>}
         </form>
       </section>
@@ -178,7 +185,7 @@ export default function CoursePage() {
           return (
             <Link key={s.id} to={`/live/${s.id}`} className="row link-row">
               <div>
-                {live && <span className="pill live">LIVE</span>} <b>{s.title || new Date(s.starts_at).toLocaleDateString()}</b>
+                {live && <span className="pill live">Live</span>} <b>{s.title || new Date(s.starts_at).toLocaleDateString()}</b>
                 <div className="small muted">{new Date(s.starts_at).toLocaleString()} · {s.venue_name || `${s.radius_m} m radius`}</div>
               </div>
               <span>{count(s.id)}/{students.length} ›</span>

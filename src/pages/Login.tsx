@@ -1,14 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { supabase, errMsg } from '../lib/supabase'
 import { getDeviceId } from '../lib/device'
+import Logo from '../components/Logo'
 
 export default function Login() {
   const [who, setWho] = useState<'student' | 'staff'>('student')
   return (
     <div className="center">
-      <div className="card narrow">
-        <div className="brand"><span className="pin">◉</span> Geo-Attendance</div>
-        <p className="muted">University of Ghana, Legon</p>
+      <div className="card narrow" style={{ padding: 24 }}>
+        <div className="stack" style={{ alignItems: 'center', textAlign: 'center', gap: 8 }}>
+          <Logo size="lg" />
+          <h1>Geo-Attendance</h1>
+          <span className="pill live">University of Ghana, Legon</span>
+          <p className="muted small" style={{ margin: 0 }}>Check in to class from where you're standing.</p>
+        </div>
         <div className="tabs">
           <button className={who === 'student' ? 'on' : ''} onClick={() => setWho('student')}>Student</button>
           <button className={who === 'staff' ? 'on' : ''} onClick={() => setWho('staff')}>Lecturer / staff</button>
@@ -52,7 +57,7 @@ function StudentLogin() {
         <input className="code-input id-input" inputMode="numeric" autoComplete="username" placeholder="8-digit index number" required
           value={id} onChange={(e) => setId(e.target.value.replace(/\s/g, ''))} />
       </label>
-      <button className="primary" disabled={busy || id.length < 4}>{busy ? 'Signing in…' : 'Continue'}</button>
+      <button className="primary big" disabled={busy || id.length < 4}>{busy ? 'Signing in…' : 'Continue'}</button>
       {err && <div className="error">{err}</div>}
       <p className="small muted">Use your own phone. Your index number gets linked to this phone the first time you sign in.</p>
     </form>
@@ -95,7 +100,7 @@ function StaffLogin() {
       <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label>Password<input type="password" required minLength={6} autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
         value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <button className="primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
+      <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
       {msg && <div className={msg.ok ? 'ok' : 'error'}>{msg.text}</div>}
       <button type="button" className="linklike small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New lecturer? Create a staff account' : 'Have an account? Sign in'}

@@ -1,6 +1,8 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth'
 import { supabase } from './lib/supabase'
+import Logo from './components/Logo'
+import { Logout } from './components/Icons'
 import Login from './pages/Login'
 import StudentHome from './pages/StudentHome'
 import CheckIn from './pages/CheckIn'
@@ -8,34 +10,73 @@ import LecturerHome from './pages/LecturerHome'
 import CoursePage from './pages/CoursePage'
 import LiveSession from './pages/LiveSession'
 
+function greeting() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,'
+}
+
+function signOut() {
+  if (confirm('Sign out?')) supabase.auth.signOut()
+}
+
+function StaffShell() {
+  const { profile } = useAuth()
+  const { pathname } = useLocation()
+  const onCourses = pathname === '/' || pathname.startsWith('/course')
+  return (
+    <div className="shell">
+      <nav className="side" aria-label="Main">
+        <Link to="/" className="brand"><Logo /><span>Geo-Attendance</span></Link>
+        <Link to="/" className={onCourses ? 'on' : ''}>Courses</Link>
+        {pathname.startsWith('/live') && <a className="on" aria-current="page">Live session</a>}
+        <button className="nav" onClick={signOut}>Sign out</button>
+        <div className="who">{profile?.full_name || 'Staff'} · {profile?.role}</div>
+      </nav>
+      <div className="content">
+        <main>
+          <Routes>
+            <Route path="/" element={<LecturerHome />} />
+            <Route path="/course/:courseId" element={<CoursePage />} />
+            <Route path="/live/:sessionId" element={<LiveSession />} />
+            <Route path="/checkin/:sessionId" element={<CheckIn />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  )
+}
+
+function StudentShell() {
+  const { profile } = useAuth()
+  return (
+    <>
+      <header className="s-head">
+        <Link to="/" aria-label="Home"><Logo /></Link>
+        <div className="grow">
+          <div className="hello">{greeting()}</div>
+          <div className="name">{profile?.full_name?.split(' ')[0] || 'Student'}</div>
+        </div>
+        <button className="icon-btn" aria-label="Sign out" onClick={signOut}><Logout /></button>
+      </header>
+      <main>
+        <Routes>
+          <Route path="/" element={<StudentHome />} />
+          <Route path="/checkin/:sessionId" element={<CheckIn />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+    </>
+  )
+}
+
 function Shell() {
   const { session, profile, loading } = useAuth()
   if (loading) return <div className="center muted">Loading…</div>
   // Not signed in: show login on any URL, so a scanned QR link resumes after sign-in.
   if (!session) return <Login />
   if (!profile) return <div className="center muted">Loading profile…</div>
-
-  const staff = profile.role === 'lecturer' || profile.role === 'admin'
-  return (
-    <>
-      <header className="top">
-        <Link to="/" className="brand"><span className="pin">◉</span> Geo-Attendance</Link>
-        <div className="inline tight small">
-          <span className="muted">{profile.full_name} · {profile.role}</span>
-          <button className="small-btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
-        </div>
-      </header>
-      <main>
-        <Routes>
-          <Route path="/" element={staff ? <LecturerHome /> : <StudentHome />} />
-          <Route path="/checkin/:sessionId" element={<CheckIn />} />
-          {staff && <Route path="/course/:courseId" element={<CoursePage />} />}
-          {staff && <Route path="/live/:sessionId" element={<LiveSession />} />}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-    </>
-  )
+  return profile.role === 'lecturer' || profile.role === 'admin' ? <StaffShell /> : <StudentShell />
 }
 
 export default function App() {

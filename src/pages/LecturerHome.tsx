@@ -26,13 +26,16 @@ export default function LecturerHome() {
 
   return (
     <div className="stack">
-      <h1>My courses</h1>
+      <div>
+        <h1>My courses</h1>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>Open a course to start a class session and show the check-in QR.</p>
+      </div>
       <section className="card">
         {courses.length === 0 && <p className="muted">No courses yet — create your first one below.</p>}
         {courses.map((c) => (
           <Link key={c.id} to={`/course/${c.id}`} className="row link-row">
             <div><b>{c.code}</b> <span className="muted">{c.title}</span></div>
-            <span className="small">Join code <code>{c.join_code}</code> ›</span>
+            <span className="small muted">Join code <code>{c.join_code}</code></span>
           </Link>
         ))}
       </section>
