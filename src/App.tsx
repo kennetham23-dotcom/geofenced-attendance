@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './auth'
 import { supabase } from './lib/supabase'
 import Logo from './components/Logo'
 import Loader from './components/Loader'
-import { Logout } from './components/Icons'
+import { Download, Logout } from './components/Icons'
 import Login from './pages/Login'
 import StudentHome from './pages/StudentHome'
 import CheckIn from './pages/CheckIn'
@@ -16,6 +16,8 @@ import StayCheck from './pages/StayCheck'
 import StaffAdmin from './pages/StaffAdmin'
 import ResetPassword from './pages/ResetPassword'
 import SetPassword from './pages/SetPassword'
+import Install from './pages/Install'
+import { isInstalled } from './lib/install'
 
 function greeting() {
   const h = new Date().getHours()
@@ -44,6 +46,7 @@ function StaffShell() {
         <Link to="/" className={onCourses ? 'on' : ''}>Courses</Link>
         {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}>Lecturers{waiting > 0 && <span className="pill live" style={{ marginLeft: 6 }}>{waiting}</span>}</Link>}
         {pathname.startsWith('/live') && <a className="on" aria-current="page">Live session</a>}
+        {!isInstalled() && <Link to="/install">Install app</Link>}
         <button className="nav" onClick={signOut}>Sign out</button>
         <div className="who">{profile?.full_name || 'Staff'} · {profile?.role}</div>
       </nav>
@@ -88,6 +91,7 @@ function StudentShell() {
           <div className="hello">{greeting()}</div>
           <div className="name">{profile?.full_name?.split(' ')[0] || 'Student'}</div>
         </div>
+        {!isInstalled() && <Link to="/install" className="icon-btn" aria-label="Install the app" title="Install the app"><Download /></Link>}
         <button className="icon-btn" aria-label="Sign out" onClick={signOut}><Logout /></button>
       </header>
       <main>
@@ -108,6 +112,7 @@ function Shell() {
   const { pathname } = useLocation()
   const resetCode = pathname.match(/^\/reset\/([A-Za-z0-9]{12,24})\/?$/)?.[1]
   if (resetCode) return <ResetPassword code={resetCode} />
+  if (pathname === '/install') return <Install />
   if (loading) return <Loader full />
   // Landing page for the invite and forgot-password emails.
   if (pathname === '/set-password') return <SetPassword />

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 import { supabase, errMsg, fnError } from '../lib/supabase'
 import Logo from '../components/Logo'
+import { isInstalled } from '../lib/install'
 
 export default function Login() {
   // Invite links look like /join/<code>; they open the staff sign-up form with the code filled in.
@@ -21,6 +22,12 @@ export default function Login() {
           <button className={who === 'staff' ? 'on' : ''} onClick={() => setWho('staff')}>Teaching Assistant</button>
         </div>
         {who === 'student' ? <StudentLogin /> : <StaffLogin invite={invite} />}
+        {!isInstalled() && (
+          <a href="/install" className="install-cta">
+            <img src="/icon-192.png" width="36" height="36" alt="" />
+            <span><b>Get the app</b><br /><span className="muted">Add Geo-Attend to your Home Screen or desktop</span></span>
+          </a>
+        )}
       </div>
     </div>
   )

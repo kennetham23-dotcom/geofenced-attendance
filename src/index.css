@@ -238,3 +238,19 @@ details summary { cursor: pointer; }
 .turn-arrow.left { left: 10px; } .turn-arrow.right { right: 10px; --dir: 1; }
 @keyframes nudge { 50% { translate: calc(var(--dir, -1) * 8px) 0; } }
 @media (prefers-reduced-motion: reduce) { .turn-arrow { animation: none; } }
+
+/* Install page */
+.install-page { min-height: 100vh; padding: 24px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
+.install-page > .card { margin: 0 auto; }
+.install-guide summary { cursor: pointer; font-weight: 700; color: var(--navy); list-style: none; display: flex; justify-content: space-between; }
+.install-guide summary::-webkit-details-marker { display: none; }
+.install-guide summary::after { content: '+'; font-weight: 800; }
+.install-guide[open] summary::after { content: '–'; }
+.install-guide ol { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.5; }
+.install-guide svg { vertical-align: -3px; color: var(--navy); }
+.primary svg { vertical-align: -3px; margin-right: 6px; }
+.install-cta { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px; border-radius: var(--r-md);
+  background: var(--bg); color: inherit; text-decoration: none; font-size: .85rem; line-height: 1.35; }
+.install-cta img { border-radius: 9px; flex: none; }
+.install-cta:hover { background: var(--tint); }
+a.icon-btn { display: grid; place-items: center; color: var(--navy); }

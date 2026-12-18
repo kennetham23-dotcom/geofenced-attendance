@@ -107,3 +107,10 @@ Every table uses row-level security. Students see only their own data, and lectu
 - Admins can also **Remove access** from a lecturer; their courses stay but they can't open them until approved again.
 - **Forgotten passwords:** there are no emails, so the lecturer contacts the admin. On **Lecturers**, the admin taps **Reset password** next to their name, which makes a one-time link (24 hours; any older link for that person stops working). Opening `/reset/<code>` lets them choose a new password and signs them in (`staff-reset` edge function). Staff accounts only; students sign in with their index number.
 - **Email (Gmail via Supabase Auth SMTP):** admins can **Send invite** by email from the Lecturers page (`invite-lecturer` edge function, admin-only); the email link opens `/set-password`, where the lecturer chooses a password. Lecturers can also use **Forgot password?** on the sign-in page, which emails a link to `/set-password`. Needs Supabase → Authentication → SMTP set to Gmail (smtp.gmail.com, port 465, Gmail App Password), Site URL `https://geofenced-attendance.vercel.app` and redirect URL `https://geofenced-attendance.vercel.app/**`.
+
+
+## Install as an app (Home Screen / desktop)
+
+- Icon: white pin with a yellow check inside a dashed yellow geofence, on navy (`design/app-icon.py` builds the SVGs; PNGs in `public/`: 192, 512, maskable 192/512, apple-touch-icon 180, favicon 32).
+- `manifest.webmanifest` (standalone, short name "Geo-Attend") + `sw.js` make it installable in Chrome, Edge and Samsung Internet; iOS uses the apple-touch-icon and `apple-mobile-web-app-*` meta tags.
+- `/install` page (works signed in or out): one-tap **Install app** where the browser supports it, otherwise step-by-step guides for iPhone/iPad, Android, Windows/Chromebook and Mac, a warning for in-app browsers (WhatsApp, Instagram…), and a share button. Linked from the login card, the student header and the staff sidebar; hidden once the app is installed.
