@@ -18,7 +18,7 @@ export default function Login() {
         </div>
         <div className="tabs">
           <button className={who === 'student' ? 'on' : ''} onClick={() => setWho('student')}>Student</button>
-          <button className={who === 'staff' ? 'on' : ''} onClick={() => setWho('staff')}>Lecturer / staff</button>
+          <button className={who === 'staff' ? 'on' : ''} onClick={() => setWho('staff')}>Teaching Assistant</button>
         </div>
         {who === 'student' ? <StudentLogin /> : <StaffLogin invite={invite} />}
       </div>
@@ -124,7 +124,7 @@ function StaffLogin({ invite }: { invite: string }) {
   if (checkEmail) return (
     <div className="stack" style={{ textAlign: 'center' }}>
       <h2 style={{ margin: 0 }}>Check your email</h2>
-      <p className="small" style={{ margin: 0 }}>We sent a confirmation link to <b>{checkEmail}</b>. Tap it to confirm your email and continue. Then the admin approves your lecturer account.</p>
+      <p className="small" style={{ margin: 0 }}>We sent a confirmation link to <b>{checkEmail}</b>. Tap it to confirm your email and continue. Then the admin approves your teaching assistant account.</p>
       <p className="small muted" style={{ margin: 0 }}>Can't find it? Check your spam or promotions folder.</p>
       <button className="primary" disabled={busy} onClick={() => resend(checkEmail)}>{busy ? 'Sending…' : 'Send the email again'}</button>
       {msg && <div className={msg.ok ? 'ok small' : 'error'}>{msg.text}</div>}
@@ -134,20 +134,20 @@ function StaffLogin({ invite }: { invite: string }) {
 
   return (
     <form onSubmit={submit} className="stack">
-      {invite && mode === 'up' && <div className="pill live" style={{ alignSelf: 'flex-start' }}>You've been invited as a lecturer</div>}
+      {invite && mode === 'up' && <div className="pill live" style={{ alignSelf: 'flex-start' }}>You've been invited as a teaching assistant</div>}
       {mode === 'up' && <label>Full name<input required value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>}
       <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label>Password<input type="password" required minLength={mode === 'up' ? 8 : 6} autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
         value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
+      <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create account'}</button>
       {msg && <div className={msg.ok ? 'ok' : 'error'}>{msg.text}</div>}
       {unconfirmed && <button type="button" className="primary" disabled={busy} onClick={() => resend(email.trim())}>Send the confirmation email again</button>}
       {mode === 'in' && (forgot
         ? <ForgotPassword email={email} />
         : <button type="button" className="linklike small" onClick={() => setForgot(true)}>Forgot password?</button>)}
-      {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>We'll email you a link to confirm your address, then the admin approves your lecturer account. Got an invite link? Open it instead and you're in straight away.</p>}
+      {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>We'll email you a link to confirm your address, then the admin approves your teaching assistant account. Got an invite link? Open it instead and you're in straight away.</p>}
       <button type="button" className="linklike small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-        {mode === 'in' ? 'New lecturer? Create a staff account' : 'Have an account? Sign in'}
+        {mode === 'in' ? 'New teaching assistant? Create an account' : 'Have an account? Sign in'}
       </button>
     </form>
   )
@@ -172,11 +172,11 @@ function ForgotPassword({ email: initial }: { email: string }) {
   return (
     <div className="card stack" style={{ background: 'var(--tint)', boxShadow: 'none' }}>
       {sent ? (
-        <p className="small" style={{ margin: 0 }}>If <b>{email.trim()}</b> has a staff account, we've emailed it a link to choose a new password. Check your inbox and spam folder. No email? Contact the Geo-Attendance admin for a reset link.</p>
+        <p className="small" style={{ margin: 0 }}>If <b>{email.trim()}</b> has a teaching assistant account, we've emailed it a link to choose a new password. Check your inbox and spam folder. No email? Contact the Geo-Attendance admin for a reset link.</p>
       ) : (
         <>
           <p className="small" style={{ margin: 0 }}>We'll email you a link to choose a new password.</p>
-          <input type="email" placeholder="Your staff email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="button" className="primary" disabled={busy} onClick={send}>{busy ? 'Sending…' : 'Email me a reset link'}</button>
           {err && <div className="error">{err}</div>}
         </>
