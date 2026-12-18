@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
 import { bestFix, compressImage, distanceM, type Fix } from '../lib/geo'
 import { describeFace, preloadFace } from '../lib/face'
+import FaceCam, { type CamStep } from '../components/FaceCam'
 import { useAuth } from '../auth'
 import MapPicker from '../components/MapPicker'
 import Loader from '../components/Loader'
@@ -22,6 +23,17 @@ export default function CheckIn() {
   const [face, setFace] = useState<number[] | null>(null)
   const [faceBusy, setFaceBusy] = useState(false)
   const [faceErr, setFaceErr] = useState('')
+  // liveness: a random challenge on the live camera, then the photo
+  const [challenge] = useState<CamStep[]>(() => [
+    Math.random() < 0.5
+      ? { label: 'Blink', say: 'Blink slowly', kind: 'blink', capture: false }
+      : { label: 'Turn', say: 'Turn your head to one side', kind: 'turn', capture: false },
+    { label: 'Photo', say: 'Now look straight at the camera', kind: 'front', capture: true },
+  ])
+  const [camOpen, setCamOpen] = useState(false)
+  const [camStep, setCamStep] = useState(0)
+  const [camFailed, setCamFailed] = useState(false)
+  const [liveness, setLiveness] = useState<'passed' | 'skipped' | null>(null)
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [editCode, setEditCode] = useState(false)
@@ -51,6 +63,7 @@ export default function CheckIn() {
       setPreview(URL.createObjectURL(b))
       setFace(await describeFace(b))
       setPhoto(b)
+      setLiveness('skipped')
     } catch (e) {
       setFaceErr(errMsg(e))
     } finally {
@@ -68,7 +81,7 @@ export default function CheckIn() {
       if (up.error) throw up.error
       const { data, error } = await supabase.rpc('check_in', {
         p_session_id: s.id, p_lat: fix.lat, p_lng: fix.lng, p_accuracy: fix.accuracy,
-        p_code: s.require_code ? code.trim() : null, p_selfie_path: path, p_face: face,
+        p_code: s.require_code ? code.trim() : null, p_selfie_path: path, p_face: face, p_liveness: liveness,
       })
       if (error) throw error
       const r = data as { distance_m: number; checked_in_at: string }
@@ -148,13 +161,20 @@ export default function CheckIn() {
             <span className="v">{codeOk ? `${code.slice(0, 3)} ${code.slice(3)}` : 'Type or scan'}</span>
           </button>
         )}
-        {(
+        {camFailed ? (
           <label className={`tile${face ? '' : faceErr ? ' bad' : ' todo'}`} style={{ cursor: 'pointer' }}>
             <span className="ic">{face ? <Check /> : faceErr ? <X /> : <Camera />}</span>
             <span className="t">Selfie</span>
             <span className="v">{faceBusy ? 'Checking…' : face ? 'Face found' : faceErr ? 'Retake' : 'Tap to take'}</span>
             <input hidden type="file" accept="image/*" capture="user" disabled={faceBusy} onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
           </label>
+        ) : (
+          <button type="button" className={`tile${face ? '' : ' todo'}`} aria-label={face ? 'Retake selfie' : 'Take selfie'}
+            onClick={() => { setCamStep(0); setFace(null); setPhoto(null); setPreview(''); setFaceErr(''); setCamOpen(true) }}>
+            <span className="ic">{face ? <Check /> : <Camera />}</span>
+            <span className="t">Selfie</span>
+            <span className="v">{face ? 'Face found' : 'Tap to start'}</span>
+          </button>
         )}
       </div>
 
@@ -168,6 +188,15 @@ export default function CheckIn() {
         </section>
       )}
 
+      {camOpen && !face && (
+        <section className="card">
+          <FaceCam steps={challenge} step={camStep} compact
+            onStepDone={(k) => setCamStep(k + 1)}
+            onShot={(_, shot) => { setPhoto(shot.blob); setFace(shot.descriptor); setPreview(shot.url); setLiveness('passed'); setCamOpen(false) }}
+            onUnavailable={(why) => { setCamOpen(false); setCamFailed(true); setFaceErr(why + ' Tap Selfie to take a photo instead.') }} />
+          <p className="small muted" style={{ textAlign: 'center', margin: '8px 0 0' }}>Quick check that it's really you, live.</p>
+        </section>
+      )}
       {preview && (
         <div className="inline small muted"><img src={preview} className="selfie" alt="Your selfie" /> Selfie ready. It's matched with your registered face; only your lecturer sees the photo.</div>
       )}

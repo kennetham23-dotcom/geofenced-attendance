@@ -70,6 +70,8 @@ export interface Pose {
   /** face box centre, 0–1 of the frame */
   cx: number
   cy: number
+  /** eye openness (eye aspect ratio): ~0.3 open, < ~0.2 closed */
+  ear: number
 }
 
 /** Fast check of the single biggest face in a video frame: where it is and which way it's turned. */
@@ -91,7 +93,10 @@ export async function readPose(source: HTMLVideoElement | HTMLCanvasElement): Pr
   const eyeA = mean(36, 41), eyeB = mean(42, 47), nose = pts[30]
   const eyeDist = Math.hypot(eyeB.x - eyeA.x, eyeB.y - eyeA.y) || 1
   const box = f.detection.box
+  const d = (i: number, j: number) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
+  const earOf = (a: number) => (d(a + 1, a + 5) + d(a + 2, a + 4)) / (2 * d(a, a + 3) || 1)
   return {
+    ear: (earOf(36) + earOf(42)) / 2,
     // nose offset along the eye line, so a tilted (rolled) head doesn't read as a turn
     yaw: ((nose.x - (eyeA.x + eyeB.x) / 2) * (eyeB.x - eyeA.x) + (nose.y - (eyeA.y + eyeB.y) / 2) * (eyeB.y - eyeA.y)) / (eyeDist * eyeDist),
     size: box.width / w,

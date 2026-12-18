@@ -26,7 +26,8 @@ export default function CoursePage() {
   const [manual, setManual] = useState({ lat: '', lng: '' })
   const [radius, setRadius] = useState(50)
   const [minutes, setMinutes] = useState(15)
-  const [selfie, setSelfie] = useState(true)
+  const [classMins, setClassMins] = useState(120)
+  const [stayCheck, setStayCheck] = useState(true)
   const [locating, setLocating] = useState(false)
   const [err, setErr] = useState('')
   const [faces, setFaces] = useState<Record<string, string>>({}) // student id → signed URL of first reference photo
@@ -96,7 +97,8 @@ export default function CoursePage() {
     const now = new Date()
     const { data, error } = await supabase.from('sessions').insert({
       course_id: courseId, title: title || null, venue_name: venueName || null, lat, lng, radius_m: radius,
-      starts_at: now.toISOString(), ends_at: new Date(now.getTime() + minutes * 60000).toISOString(), require_selfie: selfie,
+      starts_at: now.toISOString(), ends_at: new Date(now.getTime() + Math.min(minutes, classMins) * 60000).toISOString(), require_selfie: true,
+      class_ends_at: new Date(now.getTime() + classMins * 60000).toISOString(), stay_check: stayCheck,
     }).select('id').single()
     if (error) return setErr(errMsg(error))
     // save as a shared campus venue (ignored if a venue with that name already exists)
@@ -183,8 +185,14 @@ export default function CoursePage() {
             </div>
           </details>
           <div className="inline">
-            <label>Open for <input type="number" min={1} max={300} value={minutes} onChange={(e) => setMinutes(+e.target.value)} /> min</label>
-            <label className="check"><input type="checkbox" checked={selfie} onChange={(e) => setSelfie(e.target.checked)} /> Require selfie</label>
+            <label>Class length
+              <select value={classMins} onChange={(e) => setClassMins(+e.target.value)}>
+                <option value={60}>1 hour</option><option value={90}>1 h 30</option><option value={120}>2 hours</option>
+                <option value={150}>2 h 30</option><option value={180}>3 hours</option>
+              </select>
+            </label>
+            <label>Check-in open for <input type="number" min={1} max={180} value={minutes} onChange={(e) => setMinutes(+e.target.value)} /> min</label>
+            <label className="check"><input type="checkbox" checked={stayCheck} onChange={(e) => setStayCheck(e.target.checked)} /> End-of-class check (last 10 min)</label>
           </div>
           <button className="primary big">Start session & show QR</button>
           {err && <div className="error">{err}</div>}

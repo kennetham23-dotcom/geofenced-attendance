@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, errMsg, SESSION_COLS, type Course, type Session } from '../lib/supabase'
+import { supabase, errMsg, SESSION_COLS, stayWindow, type Course, type Session } from '../lib/supabase'
 import { Calendar, Check } from '../components/Icons'
 import Loader from '../components/Loader'
 
-interface Row { session_id: string; checked_in_at: string; distance_m: number }
+interface Row { session_id: string; checked_in_at: string; distance_m: number; stayed_at: string | null }
 type Tab = 'today' | 'courses' | 'history'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -23,14 +23,14 @@ export default function StudentHome() {
     const [c, s, a] = await Promise.all([
       supabase.from('courses').select('id,code,title,lecturer_id,join_code').order('code'),
       supabase.from('sessions').select(SESSION_COLS).order('starts_at', { ascending: false }).limit(200),
-      supabase.from('attendance').select('session_id,checked_in_at,distance_m').order('checked_in_at', { ascending: false }),
+      supabase.from('attendance').select('session_id,checked_in_at,distance_m,stayed_at').order('checked_in_at', { ascending: false }),
     ])
     setCourses((c.data ?? []) as Course[])
     setSessions((s.data ?? []) as Session[])
     setMine((a.data ?? []) as Row[])
     setLoaded(true)
   }
-  useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [])
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [])
 
   async function join(e: FormEvent) {
     e.preventDefault(); setMsg(null)
@@ -43,6 +43,11 @@ export default function StudentHome() {
   const done = new Map(mine.map((m) => [m.session_id, m]))
   const open = sessions.filter((s) => new Date(s.starts_at).getTime() <= now && new Date(s.ends_at).getTime() >= now)
   const past = sessions.filter((s) => new Date(s.ends_at).getTime() < now)
+  // end-of-class checks waiting for this student right now
+  const stayDue = sessions.filter((s) => {
+    const w = stayWindow(s), a = done.get(s.id)
+    return w && a && !a.stayed_at && now >= w.opens && now <= w.closes + 2 * 60000
+  })
   const course = (id: string) => courses.find((c) => c.id === id)
 
   if (!loaded) return <Loader label="Loading your classes" />
@@ -51,7 +56,15 @@ export default function StudentHome() {
     <div className="stack">
       {tab === 'today' && (
         <>
-          {open.length === 0 && loaded && (
+          {stayDue.map((s) => (
+            <section key={'stay' + s.id} className="hero" style={{ background: 'var(--lemon)', color: 'var(--navy)' }}>
+              <span className="pill" style={{ alignSelf: 'flex-start', background: 'var(--navy)', color: '#fff' }}>End-of-class check</span>
+              <h1 style={{ color: 'var(--navy)' }}>Confirm you're still in {course(s.course_id)?.code ?? 'class'}</h1>
+              <div>Takes a few seconds: location and a quick selfie. Closes at {time(s.class_ends_at!)}.</div>
+              <Link className="btn primary big" to={`/stay/${s.id}`}>Confirm now</Link>
+            </section>
+          ))}
+          {open.length === 0 && stayDue.length === 0 && loaded && (
             <section className="card empty">
               <Calendar />
               <h2 style={{ margin: '8px 0 4px' }}>No class open right now</h2>

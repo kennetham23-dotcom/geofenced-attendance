@@ -12,6 +12,7 @@ import LecturerHome from './pages/LecturerHome'
 import CoursePage from './pages/CoursePage'
 import LiveSession from './pages/LiveSession'
 import FaceSetup from './pages/FaceSetup'
+import StayCheck from './pages/StayCheck'
 
 function greeting() {
   const h = new Date().getHours()
@@ -81,6 +82,7 @@ function StudentShell() {
         <Routes>
           <Route path="/" element={<RequireFace><StudentHome /></RequireFace>} />
           <Route path="/checkin/:sessionId" element={<RequireFace><CheckIn /></RequireFace>} />
+          <Route path="/stay/:sessionId" element={<RequireFace><StayCheck /></RequireFace>} />
           <Route path="/face-setup" element={<FaceSetup />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -38,13 +38,22 @@ export interface Session {
   ends_at: string
   require_selfie: boolean
   require_code: boolean
+  class_ends_at: string | null
+  stay_check: boolean
 }
 
 export const SESSION_COLS =
-  'id,course_id,title,venue_name,lat,lng,radius_m,starts_at,ends_at,require_selfie,require_code'
+  'id,course_id,title,venue_name,lat,lng,radius_m,starts_at,ends_at,require_selfie,require_code,class_ends_at,stay_check'
 
 /** Supabase RPC errors carry the message raised in SQL — show it as-is. */
 export function errMsg(e: unknown): string {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: string }).message)
   return String(e)
+}
+
+/** End-of-class check window: the last 10 minutes of the class (null if the session has none). */
+export function stayWindow(s: Pick<Session, 'class_ends_at' | 'stay_check'>) {
+  if (!s.stay_check || !s.class_ends_at) return null
+  const closes = new Date(s.class_ends_at).getTime()
+  return { opens: closes - 10 * 60000, closes }
 }

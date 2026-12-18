@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { supabase, errMsg, SESSION_COLS, type Session } from '../lib/supabase'
+import { supabase, errMsg, SESSION_COLS, stayWindow, type Session } from '../lib/supabase'
+import { flagLabel } from '../lib/flags'
 import MapPicker from '../components/MapPicker'
 import Loader from '../components/Loader'
 import { Back, X } from '../components/Icons'
@@ -9,6 +10,7 @@ import { Back, X } from '../components/Icons'
 interface Row {
   id: string; student_id: string; checked_in_at: string; distance_m: number; accuracy_m: number | null; selfie_path: string | null
   lat: number; lng: number; face_distance: number | null
+  flags: string[]; liveness: string | null; stayed_at: string | null
   profiles: { full_name: string; index_number: string | null } | null
 }
 
@@ -69,7 +71,7 @@ export default function LiveSession() {
     if (!s) return
     const load = async () => {
       const { data } = await supabase.from('attendance')
-        .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,lat,lng,face_distance,profiles(full_name,index_number)')
+        .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,lat,lng,face_distance,flags,liveness,stayed_at,profiles(full_name,index_number)')
         .eq('session_id', s.id).order('checked_in_at', { ascending: false })
       const list = (data ?? []) as unknown as Row[]
       setRows(list)
@@ -108,6 +110,12 @@ export default function LiveSession() {
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.distance_m, 0) / rows.length) : null
   const closes = new Date(s.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const tints = ['#DBEAFE', '#FEF9C3', '#DCFCE7', '#FCE7F3']
+  const win = stayWindow(s)
+  const winOpen = win && Date.now() >= win.opens && Date.now() <= win.closes
+  const winOver = win && Date.now() > win.closes + 2 * 60000
+  const stayed = rows.filter((r) => r.stayed_at).length
+  const flagged = rows.filter((r) => r.flags?.length).length
+  const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const initials = (n?: string) => (n ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
   return (
@@ -117,7 +125,7 @@ export default function LiveSession() {
         <div className="grow">
           <div className="inline">
             {live ? <span className="pill live">Live</span> : <span className="pill closed">Closed</span>}
-            <span className="small muted">{live ? `closes ${closes}` : `closed ${closes}`} · {s.venue_name || 'Class location'} · {s.radius_m} m{s.require_selfie ? ' · selfie on' : ''}</span>
+            <span className="small muted">{live ? `closes ${closes}` : `closed ${closes}`} · {s.venue_name || 'Class location'} · {s.radius_m} m</span>
           </div>
           <h1 style={{ marginTop: 6 }}>{courseCode && `${courseCode} · `}{s.title || 'Class session'}</h1>
         </div>
@@ -146,6 +154,14 @@ export default function LiveSession() {
             <div className="grow">
               <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{rows.length}{enrolled !== null && ` of ${enrolled}`} here</div>
               <div className="small muted">{avg !== null ? `average ${avg} m from the venue` : 'Waiting for the first check-in…'}</div>
+              <div className="inline" style={{ marginTop: 6 }}>
+                {flagged > 0 && <span className="pill" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>{flagged} flagged</span>}
+                {win && <span className={`pill${winOpen ? ' live' : winOver ? ' ok' : ''}`}>
+                  {winOpen ? `End-of-class check open · ${stayed}/${rows.length} confirmed`
+                    : winOver ? `${stayed}/${rows.length} stayed to the end`
+                    : `End-of-class check ${hhmm(win.opens)}–${hhmm(win.closes)}`}
+                </span>}
+              </div>
             </div>
           </section>
 
@@ -159,7 +175,14 @@ export default function LiveSession() {
                     : <div className="avatar" style={{ background: tints[i % 4] }}>{initials(r.profiles?.full_name)}</div>}
                   <div className="grow" title={r.profiles?.index_number ?? undefined}>
                     <div className="nm">{r.profiles?.full_name ?? 'Student'}</div>
-                    <div className="meta">{Math.round(r.distance_m)} m{r.accuracy_m ? ` · ±${Math.round(r.accuracy_m)} m` : ''}{r.face_distance !== null ? ' · face ✓' : ''}</div>
+                    <div className="meta">{Math.round(r.distance_m)} m{r.accuracy_m ? ` · ±${Math.round(r.accuracy_m)} m` : ''}{r.face_distance !== null ? ' · face ✓' : ''}{r.liveness === 'passed' ? ' · live ✓' : ''}</div>
+                    {(r.flags?.length > 0 || (win && (r.stayed_at || winOver))) && (
+                      <div className="inline" style={{ gap: 4, marginTop: 4 }}>
+                        {r.flags?.map((f) => <span key={f} className="pill" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '.68rem' }}>{flagLabel(f)}</span>)}
+                        {win && r.stayed_at && <span className="pill ok" style={{ fontSize: '.68rem' }}>Stayed</span>}
+                        {win && !r.stayed_at && winOver && <span className="pill" style={{ background: 'var(--lemon-soft)', color: 'var(--lemon-ink)', fontSize: '.68rem' }}>Left early</span>}
+                      </div>
+                    )}
                   </div>
                   <span className="time-pill">{new Date(r.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   <button className="x-btn" aria-label={`Remove ${r.profiles?.full_name}'s check-in`} onClick={() => remove(r)}><X size={12} /></button>
