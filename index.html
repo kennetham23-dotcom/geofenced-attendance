@@ -10,6 +10,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Last-resort message if the app fails before React starts (instead of a blank page).
+      window.addEventListener('error', function (e) {
+        var r = document.getElementById('root');
+        if (r && !r.children.length) r.innerHTML = '<div style="font-family:system-ui;padding:24px;max-width:480px;margin:auto"><h2>Could not start the app</h2><p style="color:#c2412d">' + String(e.message).replace(/</g, '&lt;') + '</p><button onclick="location.reload()">Reload</button></div>';
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

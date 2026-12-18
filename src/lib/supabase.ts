@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 
-export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-)
+// The URL and publishable key are public by design (row-level security protects the data),
+// so they are built in as defaults. Env vars still override them, e.g. for a second project.
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://fuxlcxrouvaszqzcwpln.supabase.co'
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_uxD_AvIJGzgv0MPHJAXNOw_k-SZ0u84'
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
 
 export type Role = 'student' | 'lecturer' | 'admin'
 
