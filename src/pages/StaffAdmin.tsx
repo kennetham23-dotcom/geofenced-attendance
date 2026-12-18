@@ -10,6 +10,7 @@ interface Invite {
 }
 
 const inviteUrl = (code: string) => `${window.location.origin}/join/${code}`
+const resetUrl = (code: string) => `${window.location.origin}/reset/${code}`
 const when = (iso: string) => new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export default function StaffAdmin() {
@@ -22,6 +23,7 @@ export default function StaffAdmin() {
   const [fresh, setFresh] = useState<string | null>(null)
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState('')
+  const [reset, setReset] = useState<{ name: string; url: string } | null>(null)
 
   async function load() {
     const [s, i] = await Promise.all([
@@ -51,15 +53,27 @@ export default function StaffAdmin() {
     setFresh(data as string); setNote(''); load()
   }
 
-  async function copy(code: string) {
-    try { await navigator.clipboard.writeText(inviteUrl(code)); setCopied(code); setTimeout(() => setCopied(''), 2000) }
-    catch { prompt('Copy this link:', inviteUrl(code)) }
+  async function copyText(key: string, url: string) {
+    try { await navigator.clipboard.writeText(url); setCopied(key); setTimeout(() => setCopied(''), 2000) }
+    catch { prompt('Copy this link:', url) }
   }
+  const copy = (code: string) => copyText(code, inviteUrl(code))
 
-  function share(code: string) {
-    const text = `You've been invited to Geo-Attendance as a lecturer. Open this link to create your account: ${inviteUrl(code)}`
-    if (navigator.share) navigator.share({ title: 'Geo-Attendance invite', text }).catch(() => {})
+  function shareText(title: string, text: string) {
+    if (navigator.share) navigator.share({ title, text }).catch(() => {})
     else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+  }
+  const share = (code: string) => shareText('Geo-Attendance invite',
+    `You've been invited to Geo-Attendance as a lecturer. Open this link to create your account: ${inviteUrl(code)}`)
+
+  async function makeReset(p: StaffRow) {
+    if (!confirm(`Create a password reset link for ${p.full_name || p.email}? Only send it to them directly.`)) return
+    setErr(''); setBusy('reset-' + p.id)
+    const { data, error } = await supabase.rpc('create_password_reset', { p_user: p.id })
+    setBusy('')
+    if (error) return setErr(errMsg(error))
+    setReset({ name: p.full_name || p.email, url: resetUrl(data as string) })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   if (!loaded) return <Loader label="Loading lecturers" />
@@ -74,9 +88,23 @@ export default function StaffAdmin() {
     <div className="stack">
       <div>
         <h1>Lecturers</h1>
-        <p className="muted small" style={{ margin: '4px 0 0' }}>Invite lecturers with a link, or approve people who signed up themselves.</p>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>Invite lecturers with a link, approve people who signed up themselves, or send a password reset link.</p>
       </div>
       {err && <div className="error">{err}</div>}
+      {reset && (
+        <section className="card stack" style={{ background: 'var(--tint)' }}>
+          <div className="row" style={{ borderBottom: 0, padding: 0 }}>
+            <h2 style={{ margin: 0 }}>Password reset link for {reset.name}</h2>
+            <button className="linklike small" onClick={() => setReset(null)}>Close</button>
+          </div>
+          <div style={{ fontWeight: 700, wordBreak: 'break-all' }}>{reset.url}</div>
+          <p className="small muted" style={{ margin: 0 }}>Works once, for 24 hours. Opening it lets them choose a new password and signs them in. Any older reset link for them has stopped working.</p>
+          <div className="row" style={{ borderBottom: 0, padding: 0, justifyContent: 'flex-start' }}>
+            <button className="primary" onClick={() => copyText('reset', reset.url)}>{copied === 'reset' ? 'Copied ✓' : 'Copy link'}</button>
+            <button onClick={() => shareText('Geo-Attendance password reset', `Here's your Geo-Attendance password reset link. Open it to choose a new password (works once, for 24 hours): ${reset.url}`)}>Share…</button>
+          </div>
+        </section>
+      )}
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Invite a lecturer</h2>
@@ -126,6 +154,9 @@ export default function StaffAdmin() {
             </div>
             <div className="row" style={{ borderBottom: 0, padding: 0 }}>
               <span className={`pill ${p.role === 'admin' ? 'live' : ''}`}>{p.role === 'admin' ? 'Admin' : 'Lecturer'}</span>
+              {p.id !== session?.user.id && (
+                <button disabled={!!busy} onClick={() => makeReset(p)}>{busy === 'reset-' + p.id ? 'Creating…' : 'Reset password'}</button>
+              )}
               {p.role === 'lecturer' && (
                 <button className="danger" disabled={!!busy}
                   onClick={() => act(p.id, () => supabase.rpc('remove_lecturer', { p_user: p.id }),

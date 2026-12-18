@@ -68,6 +68,7 @@ function StaffLogin({ invite }: { invite: string }) {
   const [fullName, setFullName] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [forgot, setForgot] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -101,6 +102,9 @@ function StaffLogin({ invite }: { invite: string }) {
         value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <button className="primary big" disabled={busy}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create staff account'}</button>
       {msg && <div className={msg.ok ? 'ok' : 'error'}>{msg.text}</div>}
+      {mode === 'in' && (forgot
+        ? <div className="card" style={{ background: 'var(--tint)', boxShadow: 'none' }}><p className="small" style={{ margin: 0 }}>Contact the Geo-Attendance admin and ask for a password reset link. Open the link they send you to choose a new password.</p></div>
+        : <button type="button" className="linklike small" onClick={() => setForgot(true)}>Forgot password?</button>)}
       {mode === 'up' && !invite && <p className="small muted" style={{ margin: 0 }}>The admin approves new lecturer accounts before they can be used. Got an invite link? Open it instead and you're in straight away.</p>}
       <button type="button" className="linklike small" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New lecturer? Create a staff account' : 'Have an account? Sign in'}
