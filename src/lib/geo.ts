@@ -22,11 +22,16 @@ export function bestFix(ms = 12000, goodEnough = 20): Promise<Fix> {
         if (f.accuracy <= goodEnough) finish()
       },
       (err) => {
+        // a timeout with a fix already in hand is fine: use the best one
+        if (err.code === err.TIMEOUT && best) return finish()
         navigator.geolocation.clearWatch(watch)
         clearTimeout(timer)
-        reject(new Error(err.code === err.PERMISSION_DENIED
-          ? 'Location permission denied. Allow location for this site in your browser settings.'
-          : err.message))
+        reject(new Error(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location permission denied. Allow location for this site in your browser settings, then tap Get location.'
+            : err.code === err.TIMEOUT
+              ? "Couldn't get a GPS fix in time. Turn on Location (precise), move near a window or doorway, and tap Get location again."
+              : "Your phone couldn't work out its location. Turn on Location and tap Get location again."))
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: ms },
     )

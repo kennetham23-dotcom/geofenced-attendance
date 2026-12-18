@@ -41,8 +41,8 @@ function satellite() {
   const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services'
   return L.layerGroup([
     L.tileLayer(`${esri}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { ...TILE, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
+    // road names only; building names come from our campus data (Esri's place labels mislabel some UG buildings)
     L.tileLayer(`${esri}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, { ...TILE, opacity: 0.7 }),
-    L.tileLayer(`${esri}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, TILE),
   ])
 }
 
@@ -83,7 +83,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
       layers: [base], maxBounds: BOUNDS.pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 21,
       preferCanvas: true, zoomSnap: 0.5,
     })
-    L.control.layers({ 'Campus map': base, 'Satellite + labels': sat }, undefined, { position: 'topright' }).addTo(m)
+    L.control.layers({ 'Campus map': base, 'Satellite': sat }, undefined, { position: 'topright' }).addTo(m)
     m.on('baselayerchange', (e: L.LayersControlEvent) => { satelliteOn.current = e.layer === sat; refreshLabels() })
     L.control.scale({ imperial: false, position: 'bottomright' }).addTo(m)
     m.setView(value ? [value.lat, value.lng] : [UG.center.lat, UG.center.lng], value ? 18 : 16)
