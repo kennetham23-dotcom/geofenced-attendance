@@ -46,7 +46,13 @@ type GlLayer = L.Layer & { getMaplibreMap(): import('maplibre-gl').Map }
 
 async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
   try {
-    await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
+    const [ml, worker] = await Promise.all([
+      import('maplibre-gl'),
+      // the worker is a separate file; ship it as-is and tell MapLibre where it is (the bundler can't find it otherwise)
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+      import('maplibre-gl/dist/maplibre-gl.css'),
+    ])
+    ml.setWorkerUrl(worker.default)
     await import('@maplibre/maplibre-gl-leaflet')
     const gl = (L as unknown as { maplibreGL(o: object): GlLayer }).maplibreGL({ style: VECTOR_STYLE, attribution: VECTOR_ATTRIB })
     group.addLayer(gl)

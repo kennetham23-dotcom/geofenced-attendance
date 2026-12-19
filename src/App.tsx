@@ -115,7 +115,7 @@ function Shell() {
   if (resetCode) return <ResetPassword code={resetCode} />
   if (pathname === '/install') return <Install />
   // TEMPORARY: public map preview for testing the detailed map (remove after testing)
-  if (pathname === '/map-preview') return <div style={{ padding: 12 }}><MapPicker value={{ lat: 5.6215, lng: -0.1735 }} radius={60} onChange={() => {}} height={700} /></div>
+  if (pathname === '/map-preview') return <div style={{ padding: 12 }}><MapPicker value={{ lat: 5.6508, lng: -0.1869 }} radius={60} onChange={() => {}} height={700} /></div>
   if (loading) return <Loader full />
   // Landing page for the invite and forgot-password emails.
   if (pathname === '/set-password') return <SetPassword />
