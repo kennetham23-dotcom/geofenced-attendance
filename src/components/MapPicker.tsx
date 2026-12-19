@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { UG, inCampus, isTeachingPlace, loadCampus, searchNames, type CampusData, type CampusPlace } from '../lib/campus'
+import { ACCRA, UG, areaLabel, inCampus, isTeachingPlace, loadCampus, searchNames, type CampusData, type CampusPlace } from '../lib/campus'
 
 export interface LatLng { lat: number; lng: number }
 export interface MapVenue extends LatLng { id: string; name: string; radius_m: number }
@@ -26,6 +26,7 @@ interface Props {
 }
 
 const BOUNDS = L.latLngBounds([UG.south, UG.west], [UG.north, UG.east])
+const ACCRA_BOUNDS = L.latLngBounds([ACCRA.south, ACCRA.west], [ACCRA.north, ACCRA.east])
 // Map tiles exist to zoom 19; Leaflet enlarges them for 20–21 so single rooms can be placed precisely.
 const TILE = { maxZoom: 21, maxNativeZoom: 19 }
 const LABEL_ZOOM_TEACHING = 17
@@ -107,7 +108,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
   }
 
   function pickPoint(lat: number, lng: number) {
-    if (!inCampus(lat, lng)) { setWarn('That spot is outside the University of Ghana campus.'); return }
+    if (!inCampus(lat, lng)) { setWarn(`That spot is outside ${areaLabel()}.`); return }
     setWarn('')
     clearSelected()
     cb.current.onChange?.({ lat, lng })
@@ -135,7 +136,12 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
     campusRef.current = campus
     const extra: L.Layer[] = []
     const rings = campus.boundary.filter((r) => r.length > 3) as L.LatLngTuple[][]
-    if (rings.length) {
+    if (campus.area === 'accra') {
+      // test mode: let the map cover the whole of Accra; show the UG outline only for reference
+      m.setMaxBounds(ACCRA_BOUNDS.pad(0.05)); m.setMinZoom(11)
+      extra.push(L.rectangle(ACCRA_BOUNDS, { color: '#e8590c', weight: 2, dashArray: '8 6', fill: false, interactive: false }).addTo(m))
+      if (rings.length) extra.push(L.polygon(rings, { color: '#0f7a5a', weight: 2, dashArray: '6 6', fill: false, interactive: false }).addTo(m))
+    } else if (rings.length) {
       // grey out everything outside the campus
       const pad = 0.2
       const world: L.LatLngTuple[] = [[UG.south - pad, UG.west - pad], [UG.north + pad, UG.west - pad], [UG.north + pad, UG.east + pad], [UG.south - pad, UG.east + pad]]
@@ -222,7 +228,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
       ly.pin.on('dragend', (e) => {
         const p = (e.target as L.Marker).getLatLng()
         if (!inCampus(p.lat, p.lng)) {
-          setWarn('That spot is outside the University of Ghana campus.')
+          setWarn(`That spot is outside ${areaLabel()}.`)
           const back = ly.circle!.getLatLng(); ly.pin!.setLatLng(back)
           return
         }
@@ -253,7 +259,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
     const view = L.latLngBounds([[me.lat, me.lng]])
     const c = layers.current.circle
     if (c) view.extend(c.getBounds())
-    if (BOUNDS.contains([me.lat, me.lng])) m.fitBounds(view.pad(0.15), { maxZoom: 19 })
+    if ((campusRef.current?.area === 'accra' ? ACCRA_BOUNDS : BOUNDS).contains([me.lat, me.lng])) m.fitBounds(view.pad(0.15), { maxZoom: 19 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.lat, me?.lng, me?.accuracy])
 
@@ -279,10 +285,11 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
       ...searchNames((data?.places ?? []).filter((p) => !isWholeCampus(p)), term, 12).map((p) => ({ name: p.name, sub: labelKind(p), lat: p.lat, lng: p.lng, place: p })),
     ]
     let remote: Hit[] = []
-    if (local.length === 0) {
-      try { // fallback: OpenStreetMap search, limited to the campus
+    if (local.length === 0 || data?.area === 'accra') {
+      try { // fallback: OpenStreetMap search, limited to the campus (or Accra in test mode)
+        const box = data?.area === 'accra' ? ACCRA : UG
         const url = `https://nominatim.openstreetmap.org/search?format=json&limit=6&bounded=1` +
-          `&viewbox=${UG.west},${UG.north},${UG.east},${UG.south}&q=${encodeURIComponent(term)}`
+          `&viewbox=${box.west},${box.north},${box.east},${box.south}&q=${encodeURIComponent(term)}`
         const r = await fetch(url, { headers: { 'Accept-Language': 'en' } })
         const res = (await r.json()) as { display_name: string; lat: string; lon: string }[]
         remote = res.map((d) => ({ name: d.display_name.split(',')[0], sub: 'OpenStreetMap', lat: +d.lat, lng: +d.lon }))
@@ -305,13 +312,13 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
     <div className="map-wrap">
       {editable && (
         <div className="map-search">
-          <input placeholder="Search UG campus: JQB, Great Hall, N Block, Balme…" value={q}
+          <input placeholder={campus?.area === 'accra' ? 'Search Accra: JQB, Accra Mall, Osu Castle…' : 'Search UG campus: JQB, Great Hall, N Block, Balme…'} value={q}
             onChange={(e) => { setQ(e.target.value); setHits(null) }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search() } if (e.key === 'Escape') setHits(null) }} />
           <button type="button" onClick={search} disabled={searching}>{searching ? '…' : 'Search'}</button>
           {hits && (
             <ul className="map-results">
-              {hits.length === 0 && <li className="small muted" style={{ padding: 8 }}>No match on campus. Zoom in and tap the building instead.</li>}
+              {hits.length === 0 && <li className="small muted" style={{ padding: 8 }}>No match {campus?.area === 'accra' ? 'in Accra' : 'on campus'}. Zoom in and tap the spot instead.</li>}
               {hits.map((h, i) => (
                 <li key={i}><button type="button" onClick={() => pick(h)}>
                   <span>{h.name}</span>{h.sub && <span className="hit-sub">{h.sub}</span>}
@@ -330,7 +337,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
       {editable && (
         <p className="small muted">
           Tap a building to use it as the class venue, or tap anywhere / drag the pin for an exact spot.
-          The green circle is where students can check in. Grey = outside UG.
+          The green circle is where students can check in. {campus?.area === 'accra' ? 'Test mode: any spot inside the orange Accra box is allowed.' : 'Grey = outside UG.'}
         </p>
       )}
     </div>

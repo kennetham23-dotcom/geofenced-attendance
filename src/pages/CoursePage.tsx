@@ -5,7 +5,7 @@ import { bestFix, type Fix } from '../lib/geo'
 import MapPicker from '../components/MapPicker'
 import Loader from '../components/Loader'
 import { Back, Pin } from '../components/Icons'
-import { inCampus, loadCampus, type CampusPlace } from '../lib/campus'
+import { areaLabel, inCampus, loadCampus, type CampusPlace } from '../lib/campus'
 
 interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
 interface Att { session_id: string; student_id: string }
@@ -68,7 +68,7 @@ export default function CoursePage() {
     setLocating(true); setErr('')
     try {
       const f = await bestFix(15000, 15)
-      if (!inCampus(f.lat, f.lng)) throw new Error("You don't appear to be on the University of Ghana campus. Tap the classroom on the map instead.")
+      if (!inCampus(f.lat, f.lng)) throw new Error(`You don't appear to be in ${areaLabel()}. Tap the class location on the map instead.`)
       setFix(f); setManual({ lat: f.lat.toFixed(6), lng: f.lng.toFixed(6) })
     }
     catch (e) { setErr(errMsg(e)) } finally { setLocating(false) }
@@ -93,7 +93,7 @@ export default function CoursePage() {
     e.preventDefault(); setErr('')
     const lat = parseFloat(manual.lat), lng = parseFloat(manual.lng)
     if (Number.isNaN(lat) || Number.isNaN(lng)) return setErr('Set the class location first: tap the map, search for the building, or use your current location')
-    if (!inCampus(lat, lng)) return setErr('The class location must be on the University of Ghana, Legon campus.')
+    if (!inCampus(lat, lng)) return setErr(`The class location must be in ${areaLabel()}.`)
     const now = new Date()
     const { data, error } = await supabase.from('sessions').insert({
       course_id: courseId, title: title || null, venue_name: venueName || null, lat, lng, radius_m: radius,

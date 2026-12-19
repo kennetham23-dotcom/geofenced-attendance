@@ -114,3 +114,14 @@ Every table uses row-level security. Students see only their own data, and lectu
 - Icon: white pin with a yellow check inside a dashed yellow geofence, on navy (`design/app-icon.py` builds the SVGs; PNGs in `public/`: 192, 512, maskable 192/512, apple-touch-icon 180, favicon 32).
 - `manifest.webmanifest` (standalone, short name "Geo-Attend") + `sw.js` make it installable in Chrome, Edge and Samsung Internet; iOS uses the apple-touch-icon and `apple-mobile-web-app-*` meta tags.
 - `/install` page (works signed in or out): one-tap **Install app** where the browser supports it, otherwise step-by-step guides for iPhone/iPad, Android, Windows/Chromebook and Mac, a warning for in-app browsers (WhatsApp, Instagram…), and a share button. Linked from the login card, the student header and the staff sidebar; hidden once the app is installed.
+
+
+## Area switch (UG campus / Accra test mode)
+
+`campus_meta` key `geo_area` decides where class locations may be set: `"ug"` (normal: the UG outline) or `"accra"` (test mode: the Greater Accra box, lat 5.48–5.88, lng −0.46–0.06). The database trigger (`enforce_on_campus` → `in_geo_area`) and the map both follow it. Switch back to UG with:
+
+```sql
+update public.campus_meta set value = '"ug"' where key = 'geo_area';
+```
+
+Sessions and saved venues created outside UG during test mode stay in the database; delete them when switching back (see `venues` / `sessions` with `not public.on_ug_campus(lat, lng)`).

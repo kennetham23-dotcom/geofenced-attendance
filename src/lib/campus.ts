@@ -17,6 +17,18 @@ export const UG = {
   center: { lat: 5.6508, lng: -0.1869 },
 }
 
+/** Temporary test area: the Greater Accra box (same as public.in_accra in the database). */
+export const ACCRA = { name: 'Accra', south: 5.48, west: -0.46, north: 5.88, east: 0.06 }
+
+/**
+ * Which area class locations may be set in, from campus_meta 'geo_area' (the database enforces it too):
+ * 'ug' = University of Ghana outline (normal), 'accra' = anywhere in Accra (test mode).
+ */
+export type GeoArea = 'ug' | 'accra'
+let area: GeoArea | null = null
+export const geoArea = () => area
+export const areaLabel = () => (area === 'accra' ? 'Accra' : 'the University of Ghana campus')
+
 export interface CampusPlace {
   osm_id: string
   name: string
@@ -32,6 +44,7 @@ export interface CampusData {
   places: CampusPlace[]
   /** campus outline: one or more [[lat,lng], ...] rings */
   boundary: number[][][]
+  area: GeoArea
 }
 
 let cache: Promise<CampusData> | null = null
@@ -41,13 +54,16 @@ let loaded: CampusData | null = null
 export function loadCampus(): Promise<CampusData> {
   if (!cache) {
     cache = (async () => {
-      const [p, m] = await Promise.all([
+      const [p, m, a] = await Promise.all([
         supabase.from('campus_places').select('osm_id,name,kind,lat,lng,radius_m,outline').limit(5000),
         supabase.from('campus_meta').select('value').eq('key', 'boundary').maybeSingle(),
+        supabase.from('campus_meta').select('value').eq('key', 'geo_area').maybeSingle(),
       ])
+      area = a.data?.value === 'accra' ? 'accra' : 'ug'
       const data: CampusData = {
         places: (p.data ?? []) as CampusPlace[],
         boundary: (m.data?.value ?? []) as number[][][],
+        area,
       }
       loaded = data
       return data
@@ -85,7 +101,18 @@ function distToRings(lat: number, lng: number, rings: number[][][]) {
  * Same rule as the database (public.on_ug_campus): inside the campus outline or within 50 m of it.
  * Before the outline has loaded, falls back to the bounding box.
  */
+export function inAccra(lat: number, lng: number) {
+  return lat >= ACCRA.south && lat <= ACCRA.north && lng >= ACCRA.west && lng <= ACCRA.east
+}
+
+/** Is this spot allowed as a class location in the current area (UG campus, or Accra in test mode)? */
 export function inCampus(lat: number, lng: number, toleranceM = 50) {
+  if (area === 'ug') return onUG(lat, lng, toleranceM)
+  // Accra test mode, or the setting hasn't loaded yet (then the database has the final say)
+  return inAccra(lat, lng)
+}
+
+function onUG(lat: number, lng: number, toleranceM: number) {
   if (!inBox(lat, lng)) return false
   const rings = loaded?.boundary
   if (!rings || rings.length === 0) return true
