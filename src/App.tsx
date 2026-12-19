@@ -17,6 +17,7 @@ import StaffAdmin from './pages/StaffAdmin'
 import ResetPassword from './pages/ResetPassword'
 import SetPassword from './pages/SetPassword'
 import Install from './pages/Install'
+import MapPicker from './components/MapPicker'
 import { isInstalled } from './lib/install'
 
 function greeting() {
@@ -113,6 +114,8 @@ function Shell() {
   const resetCode = pathname.match(/^\/reset\/([A-Za-z0-9]{12,24})\/?$/)?.[1]
   if (resetCode) return <ResetPassword code={resetCode} />
   if (pathname === '/install') return <Install />
+  // TEMPORARY: public map preview for testing the detailed map (remove after testing)
+  if (pathname === '/map-preview') return <div style={{ padding: 12 }}><MapPicker value={{ lat: 5.6215, lng: -0.1735 }} radius={60} onChange={() => {}} height={700} /></div>
   if (loading) return <Loader full />
   // Landing page for the invite and forgot-password emails.
   if (pathname === '/set-password') return <SetPassword />

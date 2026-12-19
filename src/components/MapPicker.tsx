@@ -35,6 +35,42 @@ const BIG_AREA_M = 120
 /** the University of Ghana area itself isn't a venue */
 const isWholeCampus = (p: CampusPlace) => /^university of ghana$/i.test(p.name.trim()) || (p.kind === 'university' && (p.radius_m ?? 0) >= 250)
 
+/**
+ * "Detailed map": OpenStreetMap vector tiles from OpenFreeMap (free, no key), drawn with MapLibre.
+ * Sharp at every zoom, with building outlines, shop/place names and house numbers. MapLibre is
+ * loaded only when a map is shown; if it can't run (no WebGL, tiles blocked) the street map is used.
+ */
+const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
+const VECTOR_ATTRIB = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
+type GlLayer = L.Layer & { getMaplibreMap(): import('maplibre-gl').Map }
+
+async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
+  try {
+    await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
+    await import('@maplibre/maplibre-gl-leaflet')
+    const gl = (L as unknown as { maplibreGL(o: object): GlLayer }).maplibreGL({ style: VECTOR_STYLE, attribution: VECTOR_ATTRIB })
+    group.addLayer(gl)
+    const glMap = gl.getMaplibreMap()
+    // style failed to load (offline / blocked): fall back to the raster street map
+    await new Promise<void>((ok, fail) => {
+      const t = setTimeout(() => fail(new Error('style timeout')), 12000)
+      glMap.once('load', () => { clearTimeout(t); ok() })
+      glMap.once('error', (e) => { if (!glMap.isStyleLoaded()) { clearTimeout(t); fail(e.error) } })
+    })
+    return gl
+  } catch {
+    group.clearLayers()
+    group.addLayer(campusMap())
+    return null
+  }
+}
+
+/** Distance in metres between two points (flat approximation, fine at building scale). */
+function metres(a: [number, number], b: [number, number]) {
+  const kx = 111320 * Math.cos((a[0] * Math.PI) / 180)
+  return Math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110540)
+}
+
 const campusMap = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   ...TILE, attribution: '&copy; OpenStreetMap contributors',
 })
@@ -65,6 +101,8 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
   const campusRef = useRef<CampusData | null>(null)
   // building-name labels are only needed on satellite: the campus map tiles already print names
   const satelliteOn = useRef(false)
+  const gl = useRef<GlLayer | null>(null)
+  const detailed = useRef(L.layerGroup())
   const cb = useRef({ onChange, onPickPlace, onPickVenue })
   const [campus, setCampus] = useState<CampusData | null>(null)
   const [q, setQ] = useState('')
@@ -78,17 +116,23 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
   // ---- create the map (once) ----------------------------------------------------------------
   useEffect(() => {
     if (!el.current || map.current) return
-    const base = campusMap()
+    const base = detailed.current
     const sat = satellite()
     const m = L.map(el.current, {
       layers: [base], maxBounds: BOUNDS.pad(0.05), maxBoundsViscosity: 1, minZoom: 14, maxZoom: 21,
       preferCanvas: true, zoomSnap: 0.5,
     })
-    L.control.layers({ 'Campus map': base, 'Satellite': sat }, undefined, { position: 'topright' }).addTo(m)
+    L.control.layers({ 'Detailed map': base, 'Street map': campusMap(), 'Satellite': sat }, undefined, { position: 'topright' }).addTo(m)
+    loadVector(base).then((layer) => { gl.current = layer })
     m.on('baselayerchange', (e: L.LayersControlEvent) => { satelliteOn.current = e.layer === sat; refreshLabels() })
     L.control.scale({ imperial: false, position: 'bottomright' }).addTo(m)
     m.setView(value ? [value.lat, value.lng] : [UG.center.lat, UG.center.lng], value ? 18 : 16)
-    if (editable) m.on('click', (e: L.LeafletMouseEvent) => pickPoint(e.latlng.lat, e.latlng.lng))
+    if (editable) m.on('click', (e: L.LeafletMouseEvent) => {
+      // on the detailed map, tapping any mapped building (anywhere, not just UG) selects it with its outline and name
+      const place = featureAt(e.latlng.lat, e.latlng.lng)
+      if (place) selectPlace(place)
+      else pickPoint(e.latlng.lat, e.latlng.lng)
+    })
     layers.current.buildings = L.layerGroup().addTo(m)
     layers.current.points = L.layerGroup()
     layers.current.labels = L.layerGroup().addTo(m)
@@ -114,6 +158,35 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
     cb.current.onChange?.({ lat, lng })
   }
 
+  /** The building (and its name, if a named place sits inside it) under a tap on the detailed map. */
+  function featureAt(lat: number, lng: number): CampusPlace | null {
+    const m = map.current, layer = gl.current
+    if (!m || !layer || !m.hasLayer(detailed.current)) return null
+    const glMap = layer.getMaplibreMap()
+    const pt = glMap.project([lng, lat])
+    const near = (r: number) => glMap.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]])
+    const hit = near(4)
+    const bld = hit.find((f) => f.sourceLayer === 'building' && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'))
+    const nameOf = (f: { properties: Record<string, unknown> }) => String(f.properties.name_en ?? f.properties.name ?? '').trim()
+    if (bld) {
+      const g = bld.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon
+      const ring = (g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]).map(([x, y]) => [y, x] as [number, number])
+      const c: [number, number] = [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length]
+      const radius = Math.round(Math.min(150, Math.max(20, Math.max(...ring.map((p) => metres(c, p))) + 5)))
+      // a named place (shop, office, school…) inside the building gives it its name
+      const named = near(60).filter((f) => f.sourceLayer === 'poi' && nameOf(f))
+        .map((f) => ({ f, d: metres(c, [(f.geometry as GeoJSON.Point).coordinates[1], (f.geometry as GeoJSON.Point).coordinates[0]]) }))
+        .filter((x) => x.d <= radius).sort((a, b) => a.d - b.d)[0]
+      return { osm_id: `osm-${bld.id ?? `${c[0]},${c[1]}`}`, name: named ? nameOf(named.f) : '', kind: 'building', lat: c[0], lng: c[1], radius_m: radius, outline: ring }
+    }
+    const poi = hit.find((f) => f.sourceLayer === 'poi' && nameOf(f) && f.geometry.type === 'Point')
+    if (poi) {
+      const [x, y] = (poi.geometry as GeoJSON.Point).coordinates
+      return { osm_id: `osm-${poi.id ?? `${y},${x}`}`, name: nameOf(poi), kind: String(poi.properties.class ?? 'place'), lat: y, lng: x, radius_m: 40, outline: null }
+    }
+    return null
+  }
+
   function clearSelected() {
     layers.current.selected?.remove()
     layers.current.selected = undefined
@@ -122,6 +195,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
   function selectPlace(p: CampusPlace) {
     const m = map.current
     if (!m) return
+    if (!inCampus(p.lat, p.lng)) { setWarn(`That spot is outside ${areaLabel()}.`); return }
     setWarn('')
     clearSelected()
     if (p.outline) layers.current.selected = L.polygon(p.outline as L.LatLngTuple[], { ...SELECTED, interactive: false }).addTo(m)
@@ -336,7 +410,7 @@ export default function MapPicker({ value, radius, onChange, onPickPlace, venues
       {warn && <div className="error small">{warn}</div>}
       {editable && (
         <p className="small muted">
-          Tap a building to use it as the class venue, or tap anywhere / drag the pin for an exact spot.
+          Tap a building to use it as the class venue (its outline and name are filled in), or tap anywhere / drag the pin for an exact spot.
           The green circle is where students can check in. {campus?.area === 'accra' ? 'Test mode: any spot inside the orange Accra box is allowed.' : 'Grey = outside UG.'}
         </p>
       )}
