@@ -1,6 +1,6 @@
 // Face recognition on the phone (open-source @vladmandic/face-api, models served from /models).
 // A selfie becomes a 128-number "descriptor"; the server compares descriptors (public.check_in).
-// The library (~1.5 MB) and models (~7 MB, cached by the browser) load only when first needed.
+// The library (~1.5 MB) and models (~13 MB, cached by the browser) load only when first needed.
 
 type FaceApi = typeof import('@vladmandic/face-api')
 let ready: Promise<FaceApi> | null = null
@@ -13,6 +13,8 @@ function load(): Promise<FaceApi> {
       await (faceapi.tf as unknown as { ready?: () => Promise<void> }).ready?.()
       await Promise.all([
         faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
+        // more accurate detector for the photos that get compared (lines faces up more consistently)
+        faceapi.nets.ssdMobilenetv1.loadFromUri('/models'),
         faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
         faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
       ])
@@ -36,15 +38,17 @@ export async function describeFace(photo: Blob): Promise<number[]> {
   canvas.width = img.width; canvas.height = img.height
   canvas.getContext('2d')!.drawImage(img, 0, 0)
 
-  // try a few detector sizes: tilted or close-up faces are found at some sizes and missed at others
-  let found: Awaited<ReturnType<typeof detectAt>> = []
+  // SSD MobileNet first: its face boxes are more precise, so descriptors of the same person agree more.
+  // The fast detector at a few sizes is only a fallback for faces SSD misses.
+  let found = await faceapi.detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5, maxResults: 5 }))
+    .withFaceLandmarks().withFaceDescriptors()
   async function detectAt(size: number) {
     return faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.45 }))
       .withFaceLandmarks().withFaceDescriptors()
   }
   for (const size of [416, 320, 224, 512]) {
-    found = await detectAt(size)
     if (found.length) break
+    found = await detectAt(size)
   }
   if (found.length === 0) throw new Error('No face found. Hold the phone at arm’s length, face the camera, in good light.')
   if (found.length > 1) {

@@ -126,3 +126,12 @@ update public.campus_meta set value = '"ug"' where key = 'geo_area';
 ```
 
 Sessions and saved venues created outside UG during test mode stay in the database; delete them when switching back (see `venues` / `sessions` with `not public.on_ug_campus(lat, lng)`).
+
+
+## Face matching settings (calibration)
+
+- Photos are described with the SSD MobileNet detector (tiny detector only as a fallback and for the live camera's pose tracking).
+- Matching uses the forward-facing reference photo only (`face_match`, `face_ref_is_front`); the left/right photos are for the lecturer and liveness.
+- Limits (interim, to be calibrated on real check-ins): check-in accepts distance ≤ 0.42 (`face_threshold`), flags *Face match borderline* above 0.35, and duplicate-face checks need ≤ 0.30 (`face_duplicate_threshold`).
+- Background: with the old setup, two different students measured 0.39 apart while one student's own front/left/right photos were 0.41–0.45 apart.
+- Calibrate with: genuine distances = `attendance.face_distance`; different-person distances = pairwise `face_distance` between different students' front references.
