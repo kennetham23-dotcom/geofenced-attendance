@@ -3,11 +3,13 @@ import { useLocation } from 'react-router-dom'
 import { supabase, errMsg, fnError } from '../lib/supabase'
 import Logo from '../components/Logo'
 import { isInstalled } from '../lib/install'
+import { clockSkew, clockSkewMessage } from '../lib/clock'
 
 export default function Login() {
   // Invite links look like /join/<code>; they open the staff sign-up form with the code filled in.
   const invite = useLocation().pathname.match(/^\/join\/([A-Za-z0-9]{8,20})\/?$/)?.[1] ?? ''
   const [who, setWho] = useState<'student' | 'staff'>(invite ? 'staff' : 'student')
+  const skew = clockSkew()
   return (
     <div className="center">
       <div className="card narrow" style={{ padding: 24 }}>
@@ -21,6 +23,7 @@ export default function Login() {
           <button className={who === 'student' ? 'on' : ''} onClick={() => setWho('student')}>Student</button>
           <button className={who === 'staff' ? 'on' : ''} onClick={() => setWho('staff')}>Teaching Assistant</button>
         </div>
+        {skew !== null && <div className="error small" style={{ marginBottom: 12 }}>{clockSkewMessage(skew)}</div>}
         {who === 'student' ? <StudentLogin /> : <StaffLogin invite={invite} />}
         {!isInstalled() && (
           <a href="/install" className="install-cta">

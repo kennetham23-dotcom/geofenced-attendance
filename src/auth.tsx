@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session as AuthSession } from '@supabase/supabase-js'
 import { supabase, type Profile } from './lib/supabase'
+import { noteFreshToken } from './lib/clock'
 
 interface AuthState {
   session: AuthSession | null
@@ -42,7 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadProfile(data.session?.user.id)
       setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      // a just-issued token tells us whether the phone's clock is right (see lib/clock.ts)
+      if (e === 'SIGNED_IN' || e === 'TOKEN_REFRESHED') noteFreshToken(s?.access_token)
       setSession(s)
       // defer DB call out of the auth callback (supabase-js recommendation)
       setTimeout(() => loadProfile(s?.user.id), 0)
