@@ -39,13 +39,28 @@ export default function CheckIn() {
   const [editCode, setEditCode] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
 
-  useEffect(() => {
-    supabase.from('sessions').select(SESSION_COLS).eq('id', sessionId).maybeSingle().then(({ data, error }) => {
-      if (error) setLoadErr(errMsg(error))
-      else if (!data) setLoadErr("Session not found, or you haven't joined this course yet. Join it with the course code from your lecturer.")
-      else setS(data as Session)
-    })
-  }, [sessionId])
+  // scanned the class QR without having joined the course: offer to join with the live code
+  const [joinInfo, setJoinInfo] = useState<{ course_code: string; course_title: string } | null>(null)
+  const [joining, setJoining] = useState(false)
+  const [joinErr, setJoinErr] = useState('')
+
+  async function loadSession() {
+    const { data, error } = await supabase.from('sessions').select(SESSION_COLS).eq('id', sessionId).maybeSingle()
+    if (error) return setLoadErr(errMsg(error))
+    if (data) { setJoinInfo(null); setLoadErr(''); return setS(data as Session) }
+    const { data: info } = await supabase.rpc('session_join_info', { p_session_id: sessionId })
+    if (info && !(info as { enrolled: boolean }).enrolled) setJoinInfo(info as { course_code: string; course_title: string })
+    else setLoadErr('This class is not open for check-in right now, or the link is wrong. Scan the QR code on the projector again.')
+  }
+  useEffect(() => { loadSession() }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function joinAndContinue() {
+    setJoining(true); setJoinErr('')
+    const { error } = await supabase.rpc('join_session_course', { p_session_id: sessionId, p_code: code.trim() })
+    setJoining(false)
+    if (error) return setJoinErr(errMsg(error))
+    await loadSession()
+  }
 
   async function locate() {
     setLocating(true); setLocErr('')
@@ -93,6 +108,21 @@ export default function CheckIn() {
     }
   }
 
+  if (joinInfo) return (
+    <div className="stack">
+      <Link to="/" className="inline small"><Back size={16} /> Home</Link>
+      <div className="card stack" style={{ textAlign: 'center' }}>
+        <h2 style={{ margin: 0 }}>Join {joinInfo.course_code} to check in</h2>
+        <p className="muted small" style={{ margin: 0 }}>You haven't joined <b>{joinInfo.course_code} {joinInfo.course_title}</b> yet. Join it now with the 6-digit code on the projector, then check in.</p>
+        <input inputMode="numeric" maxLength={6} placeholder="6-digit code on the screen" value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ textAlign: 'center', fontSize: '1.3rem', letterSpacing: 4 }} />
+        <button className="primary big" disabled={joining || code.trim().length !== 6} onClick={joinAndContinue}>
+          {joining ? 'Joining…' : `Join ${joinInfo.course_code} and check in`}
+        </button>
+        {joinErr && <div className="error">{joinErr}</div>}
+      </div>
+    </div>
+  )
   if (loadErr) return (
     <div className="stack">
       <Link to="/" className="inline small"><Back size={16} /> Home</Link>
