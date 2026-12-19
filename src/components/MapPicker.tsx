@@ -44,7 +44,10 @@ const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 const VECTOR_ATTRIB = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
 type GlLayer = L.Layer & { getMaplibreMap(): import('maplibre-gl').Map }
 
+// TEMPORARY debug trail for the /map-preview page
+const dbg = (m: string) => { const w = window as unknown as { __mapDbg?: string[] }; (w.__mapDbg ??= []).push(`${Math.round(performance.now())}ms ${m}`); window.dispatchEvent(new Event('mapdbg')) }
 async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
+  dbg('loadVector start')
   try {
     const [ml, worker] = await Promise.all([
       import('maplibre-gl'),
@@ -52,11 +55,17 @@ async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
       import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
       import('maplibre-gl/dist/maplibre-gl.css'),
     ])
+    dbg('maplibre loaded, worker ' + worker.default + ', setWorkerUrl ' + typeof ml.setWorkerUrl)
     ml.setWorkerUrl(worker.default)
     await import('@maplibre/maplibre-gl-leaflet')
+    dbg('plugin loaded ' + typeof (L as unknown as { maplibreGL?: unknown }).maplibreGL)
     const gl = (L as unknown as { maplibreGL(o: object): GlLayer }).maplibreGL({ style: VECTOR_STYLE, attribution: VECTOR_ATTRIB })
     group.addLayer(gl)
     const glMap = gl.getMaplibreMap()
+    dbg('gl layer added, map ' + typeof glMap)
+    glMap.on('error', (e) => dbg('gl error: ' + String(e.error?.message ?? e.error)))
+    glMap.on('load', () => dbg('gl load'))
+    glMap.on('idle', () => dbg('gl idle'))
     // style failed to load (offline / blocked): fall back to the raster street map
     await new Promise<void>((ok, fail) => {
       const t = setTimeout(() => fail(new Error('style timeout')), 12000)
@@ -64,7 +73,8 @@ async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
       glMap.once('error', (e) => { if (!glMap.isStyleLoaded()) { clearTimeout(t); fail(e.error) } })
     })
     return gl
-  } catch {
+  } catch (e) {
+    dbg('FALLBACK: ' + String((e as Error)?.message ?? e))
     group.clearLayers()
     group.addLayer(campusMap())
     return null
