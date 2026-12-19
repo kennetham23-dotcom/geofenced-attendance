@@ -49,6 +49,8 @@ const dbg = (m: string) => { const w = window as unknown as { __mapDbg?: string[
 async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
   dbg('loadVector start')
   try {
+    // MapLibre needs WebGL2 (missing on some older phones): use the street map there
+    if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL2 not available')
     const [ml, worker] = await Promise.all([
       import('maplibre-gl'),
       // the worker is a separate file; ship it as-is and tell MapLibre where it is (the bundler can't find it otherwise)
@@ -75,7 +77,8 @@ async function loadVector(group: L.LayerGroup): Promise<GlLayer | null> {
     return gl
   } catch (e) {
     dbg('FALLBACK: ' + String((e as Error)?.message ?? e))
-    group.clearLayers()
+    // a half-created vector layer can throw while being removed; drop it regardless
+    group.eachLayer((l) => { try { group.removeLayer(l) } catch { /* ignore */ } })
     group.addLayer(campusMap())
     return null
   }
