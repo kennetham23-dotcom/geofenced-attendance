@@ -50,9 +50,17 @@ export default function LiveSession() {
   useEffect(() => {
     if (!s || !live || !s.require_code) return
     let timer: ReturnType<typeof setTimeout>
+    let stopped = false
     const fetchCode = async () => {
       const { data, error } = await supabase.rpc('get_session_code', { p_session_id: s.id })
-      if (error) { setErr(errMsg(error)); return }
+      if (stopped) return
+      if (error) {
+        // a dropped connection must not freeze an old code on the projector: keep retrying
+        setErr(`Can't reach the server to refresh the code (${errMsg(error)}). Retrying…`)
+        timer = setTimeout(fetchCode, 3000)
+        return
+      }
+      setErr('')
       const d = data as { code: string; expires_in: number }
       setCode(d.code); setLeft(d.expires_in)
       const url = `${window.location.origin}/checkin/${s.id}?c=${d.code}`
@@ -60,7 +68,7 @@ export default function LiveSession() {
       timer = setTimeout(fetchCode, Math.max(1, d.expires_in) * 1000 + 300)
     }
     fetchCode()
-    return () => clearTimeout(timer)
+    return () => { stopped = true; clearTimeout(timer) }
   }, [s, live])
 
   // countdown + re-render for "live" status
@@ -70,9 +78,10 @@ export default function LiveSession() {
   useEffect(() => {
     if (!s) return
     const load = async () => {
-      const { data } = await supabase.from('attendance')
+      const { data, error } = await supabase.from('attendance')
         .select('id,student_id,checked_in_at,distance_m,accuracy_m,selfie_path,lat,lng,face_distance,flags,liveness,stayed_at,profiles(full_name,index_number)')
         .eq('session_id', s.id).order('checked_in_at', { ascending: false })
+      if (error) return // keep showing the last list; the next poll retries
       const list = (data ?? []) as unknown as Row[]
       setRows(list)
       const need = list.filter((r) => r.selfie_path && !photosRef.current[r.selfie_path]).map((r) => r.selfie_path!)
@@ -121,7 +130,7 @@ export default function LiveSession() {
   return (
     <div className="stack">
       <Link to={`/course/${s.course_id}`} className="inline small"><Back size={16} /> Course</Link>
-      <div className="inline" style={{ alignItems: 'flex-end' }}>
+      <div className="live-head">
         <div className="grow">
           <div className="inline">
             {live ? <span className="pill live">Live</span> : <span className="pill closed">Closed</span>}
@@ -129,8 +138,10 @@ export default function LiveSession() {
           </div>
           <h1 style={{ marginTop: 6 }}>{courseCode && `${courseCode} · `}{s.title || 'Class session'}</h1>
         </div>
-        <button onClick={extend}>+10 min</button>
-        {live && <button className="primary" onClick={endNow}>End check-in</button>}
+        <div className="inline live-actions">
+          <button onClick={extend}>+10 min</button>
+          {live && <button className="primary" onClick={endNow}>End check-in</button>}
+        </div>
       </div>
 
       <div className="live-grid">

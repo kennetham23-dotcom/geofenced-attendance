@@ -8,20 +8,30 @@ interface AuthState {
   /** true once we've tried to load the profile for the current session */
   profileChecked: boolean
   loading: boolean
+  /** profile couldn't be loaded (offline / server unreachable) */
+  profileError: boolean
   refreshProfile: () => Promise<void>
 }
 
-const Ctx = createContext<AuthState>({ session: null, profile: null, profileChecked: false, loading: true, refreshProfile: async () => {} })
+const Ctx = createContext<AuthState>({ session: null, profile: null, profileChecked: false, loading: true, profileError: false, refreshProfile: async () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [profileChecked, setProfileChecked] = useState(false)
+  const [profileError, setProfileError] = useState(false)
 
-  async function loadProfile(uid: string | undefined) {
-    if (!uid) { setProfile(null); setProfileChecked(false); return }
-    const { data } = await supabase.from('profiles').select('id,full_name,index_number,role,device_id').eq('id', uid).maybeSingle()
+  async function loadProfile(uid: string | undefined, attempt = 0): Promise<void> {
+    if (!uid) { setProfile(null); setProfileChecked(false); setProfileError(false); return }
+    const { data, error } = await supabase.from('profiles').select('id,full_name,index_number,role,device_id').eq('id', uid).maybeSingle()
+    if (error) {
+      // network hiccup: retry instead of saying the account doesn't exist
+      if (attempt < 5) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); return loadProfile(uid, attempt + 1) }
+      setProfileError(true)
+      return
+    }
+    setProfileError(false)
     setProfile(data as Profile | null)
     setProfileChecked(true)
   }
@@ -41,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <Ctx.Provider value={{ session, profile, profileChecked, loading, refreshProfile: () => loadProfile(session?.user.id) }}>
+    <Ctx.Provider value={{ session, profile, profileChecked, loading, profileError, refreshProfile: () => loadProfile(session?.user.id) }}>
       {children}
     </Ctx.Provider>
   )

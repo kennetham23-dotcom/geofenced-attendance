@@ -135,3 +135,12 @@ Sessions and saved venues created outside UG during test mode stay in the databa
 - Limits (interim, to be calibrated on real check-ins): check-in accepts distance ≤ 0.42 (`face_threshold`), flags *Face match borderline* above 0.35, and duplicate-face checks need ≤ 0.30 (`face_duplicate_threshold`).
 - Background: with the old setup, two different students measured 0.39 apart while one student's own front/left/right photos were 0.41–0.45 apart.
 - Calibrate with: genuine distances = `attendance.face_distance`; different-person distances = pairwise `face_distance` between different students' front references.
+
+
+## Audit (Dec 2026)
+
+- Security: removed lecturers lose access to student profiles, face photos and Reset face; only students can join courses; old device-reset function removed; map helpers not callable signed-out; roster policies split; foreign-key indexes added.
+- Reliability on weak networks: the projector code keeps retrying instead of freezing; the live list and student home keep their data when a refresh fails; a failed profile load retries and then shows *Can't connect* (not *Account not found*).
+- Double-tap protection on Create course and Start session; duplicate course codes refused; warning before starting a second open session.
+- CSV export: readable column headers, UTF-8 for Excel.
+- Wording: staff screens say Teaching Assistant; phone layout fixes (menu, live header, map search).

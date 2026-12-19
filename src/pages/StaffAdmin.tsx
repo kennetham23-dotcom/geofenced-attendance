@@ -75,7 +75,7 @@ export default function StaffAdmin() {
     else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
   }
   const share = (code: string) => shareText('Geo-Attendance invite',
-    `You've been invited to Geo-Attendance as a lecturer. Open this link to create your account: ${inviteUrl(code)}`)
+    `You've been invited to Geo-Attendance as a Teaching Assistant. Open this link to create your account: ${inviteUrl(code)}`)
 
   async function makeReset(p: StaffRow) {
     if (!confirm(`Create a password reset link for ${p.full_name || p.email}? Only send it to them directly.`)) return
@@ -87,7 +87,7 @@ export default function StaffAdmin() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  if (!loaded) return <Loader label="Loading lecturers" />
+  if (!loaded) return <Loader label="Loading Teaching Assistants" />
 
   const pending = staff.filter((s) => s.role === 'pending')
   const active = staff.filter((s) => s.role !== 'pending')
@@ -98,8 +98,8 @@ export default function StaffAdmin() {
   return (
     <div className="stack">
       <div>
-        <h1>Lecturers</h1>
-        <p className="muted small" style={{ margin: '4px 0 0' }}>Invite lecturers with a link, approve people who signed up themselves, or send a password reset link.</p>
+        <h1>Teaching Assistants</h1>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>Invite Teaching Assistants by email or link, approve people who signed up themselves, or send a password reset link.</p>
       </div>
       {err && <div className="error">{err}</div>}
       {reset && (
@@ -118,8 +118,8 @@ export default function StaffAdmin() {
       )}
 
       <section className="card stack">
-        <h2 style={{ margin: 0 }}>Invite a lecturer by email</h2>
-        <p className="muted small" style={{ margin: 0 }}>They get an email with a link to choose their password, then they're in as a lecturer. Sent from the app's email address.</p>
+        <h2 style={{ margin: 0 }}>Invite a Teaching Assistant by email</h2>
+        <p className="muted small" style={{ margin: 0 }}>They get an email with a link to choose their password, then they're in straight away. Sent from the app's email address.</p>
         <form onSubmit={emailInvite} className="stack">
           <div className="row" style={{ borderBottom: 0, padding: 0, flexWrap: 'wrap' }}>
             <input style={{ flex: '1 1 180px' }} placeholder="Full name, e.g. Dr Kwame Mensah" required minLength={3} maxLength={80}
@@ -134,7 +134,7 @@ export default function StaffAdmin() {
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Or share an invite link</h2>
-        <p className="muted small" style={{ margin: 0 }}>For sending on WhatsApp instead of email. Each link works once and expires after 7 days. Whoever opens it can create a lecturer account straight away, so send it only to the person it's for.</p>
+        <p className="muted small" style={{ margin: 0 }}>For sending on WhatsApp instead of email. Each link works once and expires after 7 days. Whoever opens it can create a Teaching Assistant account straight away, so send it only to the person it's for.</p>
         <form onSubmit={makeInvite} className="row" style={{ borderBottom: 0, padding: 0, flexWrap: 'wrap' }}>
           <input style={{ flex: '1 1 200px' }} placeholder="Who is it for? (optional, e.g. Dr Mensah)" maxLength={80}
             value={note} onChange={(e) => setNote(e.target.value)} />
@@ -154,7 +154,7 @@ export default function StaffAdmin() {
 
       <section className="card">
         <h2 style={{ margin: '0 0 4px' }}>Waiting for approval {pending.length > 0 && <span className="pill live">{pending.length}</span>}</h2>
-        {pending.length === 0 && <p className="muted small">Nobody is waiting. People who sign up on the Lecturer / staff tab without an invite appear here.</p>}
+        {pending.length === 0 && <p className="muted small">Nobody is waiting. People who sign up on the Teaching Assistant tab without an invite appear here.</p>}
         {pending.map((p) => (
           <div className="row" key={p.id} style={{ flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
@@ -172,7 +172,7 @@ export default function StaffAdmin() {
       </section>
 
       <section className="card">
-        <h2 style={{ margin: '0 0 4px' }}>Lecturers and admins</h2>
+        <h2 style={{ margin: '0 0 4px' }}>Teaching Assistants and admins</h2>
         {active.map((p) => (
           <div className="row" key={p.id} style={{ flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
@@ -180,7 +180,7 @@ export default function StaffAdmin() {
               <div className="small muted" style={{ wordBreak: 'break-all' }}>{p.email}{p.invite_pending && ' · invite emailed, not joined yet'}</div>
             </div>
             <div className="row" style={{ borderBottom: 0, padding: 0 }}>
-              <span className={`pill ${p.role === 'admin' ? 'live' : p.invite_pending ? 'closed' : ''}`}>{p.role === 'admin' ? 'Admin' : p.invite_pending ? 'Invited' : 'Lecturer'}</span>
+              <span className={`pill ${p.role === 'admin' ? 'live' : p.invite_pending ? 'closed' : ''}`}>{p.role === 'admin' ? 'Admin' : p.invite_pending ? 'Invited' : 'TA'}</span>
               {p.invite_pending && (
                 <button className="danger" disabled={!!busy}
                   onClick={() => act(p.id, () => supabase.rpc('cancel_email_invite', { p_user: p.id }), `Cancel the invite for ${p.email}? The link in their email will stop working.`)}>Cancel invite</button>
@@ -191,7 +191,7 @@ export default function StaffAdmin() {
               {p.role === 'lecturer' && !p.invite_pending && (
                 <button className="danger" disabled={!!busy}
                   onClick={() => act(p.id, () => supabase.rpc('remove_lecturer', { p_user: p.id }),
-                    `Remove lecturer access for ${p.full_name || p.email}? Their courses stay, but they can't open them until you approve them again.`)}>Remove access</button>
+                    `Remove access for ${p.full_name || p.email}? Their courses stay, but they can't open them until you approve them again.`)}>Remove access</button>
               )}
             </div>
           </div>

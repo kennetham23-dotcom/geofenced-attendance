@@ -11,10 +11,12 @@ export default function LecturerHome() {
   const [title, setTitle] = useState('')
   const [err, setErr] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [creating, setCreating] = useState(false)
 
   async function load() {
-    const { data } = await supabase.from('courses').select('id,code,title,lecturer_id,join_code')
+    const { data, error } = await supabase.from('courses').select('id,code,title,lecturer_id,join_code')
       .eq('lecturer_id', session!.user.id).order('code')
+    if (error) { setErr(errMsg(error)); setLoaded(true); return }
     setCourses((data ?? []) as Course[])
     setLoaded(true)
   }
@@ -22,7 +24,13 @@ export default function LecturerHome() {
 
   async function create(e: FormEvent) {
     e.preventDefault(); setErr('')
-    const { error } = await supabase.from('courses').insert({ code: code.trim().toUpperCase(), title: title.trim(), lecturer_id: session!.user.id })
+    if (creating) return
+    const c = code.trim().toUpperCase().replace(/\s+/g, ' ')
+    const norm = (x: string) => x.replace(/\s+/g, '').toUpperCase()
+    if (courses.some((x) => norm(x.code) === norm(c))) return setErr(`You already have a course called ${c}. Open it from the list above.`)
+    setCreating(true)
+    const { error } = await supabase.from('courses').insert({ code: c, title: title.trim(), lecturer_id: session!.user.id })
+    setCreating(false)
     if (error) return setErr(errMsg(error))
     setCode(''); setTitle(''); load()
   }
@@ -49,7 +57,7 @@ export default function LecturerHome() {
         <form onSubmit={create} className="inline">
           <input placeholder="Code e.g. CSCD 415" required value={code} onChange={(e) => setCode(e.target.value)} />
           <input placeholder="Title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-          <button className="primary">Create</button>
+          <button className="primary" disabled={creating}>{creating ? 'Creating…' : 'Create'}</button>
         </form>
         {err && <div className="error">{err}</div>}
       </section>

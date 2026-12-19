@@ -44,11 +44,11 @@ function StaffShell() {
       <nav className="side" aria-label="Main">
         <Link to="/" className="brand"><Logo /><span>Geo-Attendance</span></Link>
         <Link to="/" className={onCourses ? 'on' : ''}>Courses</Link>
-        {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}>Lecturers{waiting > 0 && <span className="pill live" style={{ marginLeft: 6 }}>{waiting}</span>}</Link>}
-        {pathname.startsWith('/live') && <a className="on" aria-current="page">Live session</a>}
-        {!isInstalled() && <Link to="/install">Install app</Link>}
+        {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}><span className="l">Teaching Assistants</span><span className="s">TAs</span>{waiting > 0 && <span className="pill live" style={{ marginLeft: 6 }}>{waiting}</span>}</Link>}
+        {pathname.startsWith('/live') && <a className="on" aria-current="page"><span className="l">Live session</span><span className="s">Live</span></a>}
+        {!isInstalled() && <Link to="/install"><span className="l">Install app</span><span className="s">Install</span></Link>}
         <button className="nav" onClick={signOut}>Sign out</button>
-        <div className="who">{profile?.full_name || 'Staff'} · {profile?.role}</div>
+        <div className="who">{profile?.full_name || 'Staff'} · {profile?.role === 'admin' ? 'Admin' : 'Teaching Assistant'}</div>
       </nav>
       <div className="content">
         <main>
@@ -108,7 +108,7 @@ function StudentShell() {
 }
 
 function Shell() {
-  const { session, profile, profileChecked, loading } = useAuth()
+  const { session, profile, profileChecked, loading, profileError, refreshProfile } = useAuth()
   const { pathname } = useLocation()
   const resetCode = pathname.match(/^\/reset\/([A-Za-z0-9]{12,24})\/?$/)?.[1]
   if (resetCode) return <ResetPassword code={resetCode} />
@@ -118,11 +118,22 @@ function Shell() {
   if (pathname === '/set-password') return <SetPassword />
   // Not signed in: show login on any URL, so a scanned QR link resumes after sign-in.
   if (!session) return <Login />
+  if (!profile && profileError) return (
+    <div className="center">
+      <div className="card narrow stack" style={{ textAlign: 'center', alignItems: 'center' }}>
+        <Logo size="lg" />
+        <h2 style={{ margin: 0 }}>Can't connect</h2>
+        <p className="muted small" style={{ margin: 0 }}>Geo-Attendance couldn't reach the server. Check your internet connection, then try again.</p>
+        <button className="primary big" style={{ width: '100%' }} onClick={() => refreshProfile()}>Try again</button>
+        <button className="linklike small" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      </div>
+    </div>
+  )
   if (!profile && profileChecked) return (
     <div className="center">
       <div className="card narrow stack" style={{ textAlign: 'center' }}>
         <h2 style={{ margin: 0 }}>Account not found</h2>
-        <p className="muted small" style={{ margin: 0 }}>This sign-in no longer matches an account. Sign out and sign in again with your index number or staff email.</p>
+        <p className="muted small" style={{ margin: 0 }}>This sign-in no longer matches an account. Sign out and sign in again with your index number or your Teaching Assistant email.</p>
         <button className="primary big" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </div>
     </div>
@@ -143,7 +154,7 @@ function WaitingForApproval() {
         <Logo size="lg" />
         <h2 style={{ margin: 0 }}>Waiting for approval</h2>
         <p className="muted small" style={{ margin: 0 }}>
-          Thanks{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}. Your lecturer account has been created. The admin needs to approve it before you can open courses. This page opens by itself once you're approved.
+          Thanks{profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}. Your Teaching Assistant account has been created. The admin needs to approve it before you can open courses. This page opens by itself once you're approved.
         </p>
         <button className="primary big" style={{ width: '100%' }} disabled={checking}
           onClick={async () => { setChecking(true); await refreshProfile(); setChecking(false) }}>{checking ? 'Checking…' : 'Check again'}</button>

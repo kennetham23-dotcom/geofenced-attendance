@@ -25,6 +25,8 @@ export default function StudentHome() {
       supabase.from('sessions').select(SESSION_COLS).order('starts_at', { ascending: false }).limit(200),
       supabase.from('attendance').select('session_id,checked_in_at,distance_m,stayed_at').order('checked_in_at', { ascending: false }),
     ])
+    // a failed refresh (weak signal) keeps what is on screen instead of emptying it
+    if (c.error || s.error || a.error) { setLoaded(true); return }
     setCourses((c.data ?? []) as Course[])
     setSessions((s.data ?? []) as Session[])
     setMine((a.data ?? []) as Row[])
@@ -68,7 +70,7 @@ export default function StudentHome() {
             <section className="card empty">
               <Calendar />
               <h2 style={{ margin: '8px 0 4px' }}>No class open right now</h2>
-              <p className="small" style={{ margin: 0 }}>When your lecturer starts a session, scan the QR on the screen and you'll land straight on check-in.</p>
+              <p className="small" style={{ margin: 0 }}>When your TA or lecturer starts a session, scan the QR on the screen and you'll land straight on check-in.</p>
             </section>
           )}
           {open.map((s) => {

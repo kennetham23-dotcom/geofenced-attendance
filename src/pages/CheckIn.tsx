@@ -228,7 +228,7 @@ export default function CheckIn() {
         </section>
       )}
       {preview && (
-        <div className="inline small muted"><img src={preview} className="selfie" alt="Your selfie" /> Selfie ready. It's matched with your registered face; only your lecturer sees the photo.</div>
+        <div className="inline small muted"><img src={preview} className="selfie" alt="Your selfie" /> Selfie ready. It's matched with your registered face; only your course's TA or lecturer sees the photo.</div>
       )}
 
       <div className="round-wrap">

@@ -76,6 +76,11 @@ main { max-width: 960px; margin: 0 auto; padding: 16px 16px 96px; }
   .side a, .side button.nav { width: auto; white-space: nowrap; padding: 10px 12px; }
   .side .who { display: none; }
   .shell > .content main { padding: 16px 16px 60px; }
+  .shell .side .l { display: none; } .shell .side .s { display: inline; }
+  .side a, .side button.nav { padding: 10px 7px; }
+  .side { gap: 2px; }
+  .live-head { flex-direction: column; align-items: stretch !important; }
+  .live-actions button { flex: 1; }
 }
 
 /* ---------- forms & buttons ---------- */
@@ -185,7 +190,7 @@ div.ok { background: var(--ok-soft); padding: 12px 14px; border-radius: var(--r-
 .map { width: 100%; border-radius: 16px; z-index: 0; overflow: hidden; }
 .map-frame { position: relative; }
 .map-search { position: relative; display: flex; gap: 8px; }
-.map-search input { flex: 1; }
+.map-search input { flex: 1; min-width: 0; }
 .map-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; list-style: none; margin: 6px 0 0; padding: 6px; background: #fff;
   border-radius: 16px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); max-height: 300px; overflow-y: auto; }
 .map-results button { width: 100%; text-align: left; justify-content: flex-start; flex-direction: column; align-items: flex-start; gap: 0;
@@ -254,3 +259,8 @@ details summary { cursor: pointer; }
 .install-cta img { border-radius: 9px; flex: none; }
 .install-cta:hover { background: var(--tint); }
 a.icon-btn { display: grid; place-items: center; color: var(--navy); }
+
+/* nav labels: full on wide screens, short on phones */
+.side .s { display: none; }
+.live-head { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.live-head h1 { overflow-wrap: anywhere; }

@@ -96,18 +96,23 @@ export default function CoursePage() {
     setManual({ lat: String(v.lat), lng: String(v.lng) })
   }
 
+  const [starting, setStarting] = useState(false)
   async function start(e: FormEvent) {
     e.preventDefault(); setErr('')
+    if (starting) return
     const lat = parseFloat(manual.lat), lng = parseFloat(manual.lng)
     if (Number.isNaN(lat) || Number.isNaN(lng)) return setErr('Set the class location first: tap the map, search for the building, or use your current location')
     if (!inCampus(lat, lng)) return setErr(`The class location must be in ${areaLabel()}.`)
+    const open = sessions.find((x) => new Date(x.ends_at).getTime() > Date.now())
+    if (open && !confirm(`A session for this course is still open (check-in closes at ${new Date(open.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}). Start another one anyway?`)) return
+    setStarting(true)
     const now = new Date()
     const { data, error } = await supabase.from('sessions').insert({
       course_id: courseId, title: title || null, venue_name: venueName || null, lat, lng, radius_m: radius,
       starts_at: now.toISOString(), ends_at: new Date(now.getTime() + Math.min(minutes, classMins) * 60000).toISOString(), require_selfie: true,
       class_ends_at: new Date(now.getTime() + classMins * 60000).toISOString(), stay_check: stayCheck,
     }).select('id').single()
-    if (error) return setErr(errMsg(error))
+    if (error) { setStarting(false); return setErr(errMsg(error)) }
     // save as a shared campus venue (ignored if a venue with that name already exists)
     const campusNames = new Set((await loadCampus().catch(() => ({ places: [] as CampusPlace[] }))).places.map((p) => p.name.toLowerCase()))
     if (venueName.trim() && !campusNames.has(venueName.trim().toLowerCase())
@@ -125,17 +130,25 @@ export default function CoursePage() {
   function exportCsv() {
     const past = [...sessions].reverse()
     const has = new Set(att.map((a) => `${a.session_id}:${a.student_id}`))
-    const head = ['Name', 'ID', ...past.map((s) => new Date(s.starts_at).toLocaleString()), 'Attended', '%']
+    const label = (s: Session) => {
+      const d = new Date(s.starts_at)
+      const when = d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return s.title ? `${s.title} (${when})` : when
+    }
+    const head = ['Name', 'Index number', ...past.map(label), 'Attended', 'Attendance %']
     const rows = students.map((p) => {
       const marks = past.map((s) => (has.has(`${s.id}:${p.id}`) ? 'P' : 'A'))
       const n = marks.filter((m) => m === 'P').length
       return [p.full_name, p.index_number ?? '', ...marks, n, past.length ? Math.round((100 * n) / past.length) : 0]
     })
     const csv = [head, ...rows].map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n')
+    // the byte-order mark makes Excel read names with accents correctly
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = `${course?.code ?? 'course'}-attendance.csv`
-    a.click()
+    a.href = url
+    a.download = `${(course?.code ?? 'course').replace(/\s+/g, '-')}-attendance.csv`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
   }
 
   if (!course) return <Loader label="Loading the course" />
@@ -201,7 +214,7 @@ export default function CoursePage() {
             <label>Check-in open for <input type="number" min={1} max={180} value={minutes} onChange={(e) => setMinutes(+e.target.value)} /> min</label>
             <label className="check"><input type="checkbox" checked={stayCheck} onChange={(e) => setStayCheck(e.target.checked)} /> End-of-class check (last 10 min)</label>
           </div>
-          <button className="primary big">Start session & show QR</button>
+          <button className="primary big" disabled={starting}>{starting ? 'Starting…' : 'Start session & show QR'}</button>
           {err && <div className="error">{err}</div>}
         </form>
       </section>
