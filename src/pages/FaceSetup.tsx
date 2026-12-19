@@ -39,8 +39,10 @@ export default function FaceSetup() {
         if (up.error) throw up.error
         faces.push({ path, descriptor: shots[i]!.descriptor })
       }
-      const { error } = await supabase.rpc('enroll_face', { p_faces: faces })
+      const { data, error } = await supabase.rpc('enroll_face', { p_faces: faces })
       if (error) throw error
+      // e.g. this face is already registered to another student
+      if (data && (data as { ok?: boolean }).ok === false) throw new Error((data as { error: string }).error)
       nav(next, { replace: true })
     } catch (e) {
       setErr(errMsg(e))

@@ -7,6 +7,11 @@ import Loader from '../components/Loader'
 import { Back, Pin } from '../components/Icons'
 import { areaLabel, inCampus, loadCampus, type CampusPlace } from '../lib/campus'
 
+interface FaceAlert {
+  id: string; kind: 'enroll_duplicate' | 'same_face'; created_at: string
+  account_name: string | null; account_index: string | null; face_owner_name: string | null; face_owner_index: string | null
+  session_title: string | null; session_start: string | null
+}
 interface Venue { id: string; name: string; lat: number; lng: number; radius_m: number }
 interface Att { session_id: string; student_id: string }
 
@@ -30,6 +35,7 @@ export default function CoursePage() {
   const [stayCheck, setStayCheck] = useState(true)
   const [locating, setLocating] = useState(false)
   const [err, setErr] = useState('')
+  const [alerts, setAlerts] = useState<FaceAlert[]>([])
   const [faces, setFaces] = useState<Record<string, string>>({}) // student id → signed URL of first reference photo
 
   async function load() {
@@ -45,6 +51,7 @@ export default function CoursePage() {
     const ss = (s.data ?? []) as Session[]
     setSessions(ss)
     setVenues((v.data ?? []) as Venue[])
+    supabase.rpc('course_face_alerts', { p_course_id: courseId }).then(({ data }) => setAlerts((data ?? []) as FaceAlert[]))
     if (ss.length) {
       const a = await supabase.from('attendance').select('session_id,student_id').in('session_id', ss.map((x) => x.id))
       setAtt((a.data ?? []) as Att[])
@@ -215,6 +222,26 @@ export default function CoursePage() {
           )
         })}
       </section>
+
+      {alerts.length > 0 && (
+        <section className="card" style={{ borderLeft: '5px solid var(--danger)' }}>
+          <h2 style={{ color: 'var(--danger)' }}>Face alerts ({alerts.length})</h2>
+          <p className="small muted" style={{ margin: '0 0 6px' }}>The same face was used on more than one student account. Check the photos below and speak to the students involved.</p>
+          {alerts.map((a) => {
+            const who = (n: string | null, i: string | null) => <b>{n || 'A student'}{i ? ` (${i})` : ''}</b>
+            return (
+              <div key={a.id} className="row" style={{ alignItems: 'flex-start' }}>
+                <div className="grow small">
+                  {a.kind === 'enroll_duplicate'
+                    ? <>{who(a.face_owner_name, a.face_owner_index)}'s face was used to try to set up {who(a.account_name, a.account_index)}'s account. It was refused.</>
+                    : <>{who(a.account_name, a.account_index)} and {who(a.face_owner_name, a.face_owner_index)} checked in with the same face{a.session_title ? ` in ${a.session_title}` : ''}. Both check-ins are flagged.</>}
+                </div>
+                <span className="small muted" style={{ whiteSpace: 'nowrap' }}>{new Date(a.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+            )
+          })}
+        </section>
+      )}
 
       <section className="card">
         <h2>Students ({students.length})</h2>

@@ -6,5 +6,6 @@ export const FLAG_LABELS: Record<string, string> = {
   gps_too_perfect: 'GPS suspiciously exact',
   at_edge: 'At edge of area',
   same_position: 'Same spot as another student',
+  same_face: 'Same face as another student',
 }
 export const flagLabel = (f: string) => FLAG_LABELS[f] ?? f.replace(/_/g, ' ')
