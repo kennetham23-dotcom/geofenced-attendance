@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and caches the app shell.
 // Check-ins always need the network (the server verifies them), so API calls are never cached.
-const CACHE = 'geo-attendance-v2'
+const CACHE = 'geo-attendance-v3'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'])))

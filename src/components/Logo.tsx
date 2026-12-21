@@ -1,10 +1,6 @@
 import { useState } from 'react'
 
-/**
- * School of Engineering Sciences logo.
- * Put the official logo file at public/ses-logo.png (PNG or SVG renamed) and it appears everywhere.
- * Until then a neutral location-pin mark is shown.
- */
+/** AFPEN (Association of Food Process Engineers, UG) logo, with a location-pin fallback if the file can't load. */
 export default function Logo({ size }: { size?: 'lg' }) {
   const [missing, setMissing] = useState(false)
   return (
@@ -15,7 +11,7 @@ export default function Logo({ size }: { size?: 'lg' }) {
           <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" fill="#FACC15" />
         </svg>
       ) : (
-        <img src="/ses-logo.png" alt="School of Engineering Sciences, University of Ghana" onError={() => setMissing(true)} />
+        <img src="/afpen-logo.png" alt="AFPEN, Association of Food Process Engineers" onError={() => setMissing(true)} />
       )}
     </div>
   )
