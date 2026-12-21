@@ -6,6 +6,7 @@ import { describeFace, preloadFace } from '../lib/face'
 import FaceCam, { type CamStep } from '../components/FaceCam'
 import { useAuth } from '../auth'
 import MapPicker from '../components/MapPicker'
+import Verified from '../components/Verified'
 import Loader from '../components/Loader'
 import { Back, Camera, Check, Hash, Pin, X } from '../components/Icons'
 
@@ -38,6 +39,7 @@ export default function CheckIn() {
   const [busy, setBusy] = useState(false)
   const [editCode, setEditCode] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [celebrate, setCelebrate] = useState(false)
 
   // scanned the class QR without having joined the course: offer to join with the live code
   const [joinInfo, setJoinInfo] = useState<{ course_code: string; course_title: string } | null>(null)
@@ -100,6 +102,7 @@ export default function CheckIn() {
       })
       if (error) throw error
       const r = data as { distance_m: number; checked_in_at: string }
+      setCelebrate(true)
       setResult({ ok: true, text: `Face matched. You're marked present at ${new Date(r.checked_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${r.distance_m} m from class.` })
     } catch (e) {
       setResult({ ok: false, text: errMsg(e) })
@@ -133,6 +136,7 @@ export default function CheckIn() {
 
   if (result?.ok) return (
     <div className="card stack success-card">
+      {celebrate && <Verified onDone={() => setCelebrate(false)} />}
       <div className="big-check"><Check size={40} /></div>
       <h1>You're checked in</h1>
       <p className="muted" style={{ margin: 0 }}>{result.text}</p>

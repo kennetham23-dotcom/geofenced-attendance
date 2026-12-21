@@ -4,6 +4,7 @@ import { supabase, errMsg, SESSION_COLS, stayWindow, type Session } from '../lib
 import { bestFix, distanceM, type Fix } from '../lib/geo'
 import { preloadFace } from '../lib/face'
 import FaceCam, { type CamStep } from '../components/FaceCam'
+import Verified from '../components/Verified'
 import Loader from '../components/Loader'
 import { Back, Check, Pin } from '../components/Icons'
 
@@ -19,6 +20,7 @@ export default function StayCheck() {
   const [camErr, setCamErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const [celebrate, setCelebrate] = useState(false)
   const [err, setErr] = useState('')
   const [camKey, setCamKey] = useState(0)
 
@@ -42,7 +44,7 @@ export default function StayCheck() {
       setFix(f)
       const { error } = await supabase.rpc('confirm_stay', { p_session_id: s.id, p_lat: f.lat, p_lng: f.lng, p_accuracy: f.accuracy, p_face: face })
       if (error) throw error
-      setDone(true)
+      setDone(true); setCelebrate(true)
     } catch (e) {
       setErr(errMsg(e)); setCamKey((k) => k + 1)
     } finally {
@@ -54,6 +56,7 @@ export default function StayCheck() {
   if (!s) return <Loader label="Loading the class" />
   if (done) return (
     <div className="card stack success-card">
+      {celebrate && <Verified onDone={() => setCelebrate(false)} />}
       <div className="big-check"><Check size={40} /></div>
       <h1>Thanks, you're marked as stayed</h1>
       <p className="muted" style={{ margin: 0 }}>Your attendance for {s.title || 'this class'} is complete.</p>

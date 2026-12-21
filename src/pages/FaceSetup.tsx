@@ -1,3 +1,4 @@
+import Verified from '../components/Verified'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
@@ -24,6 +25,7 @@ export default function FaceSetup() {
   const [shots, setShots] = useState<(Shot | null)[]>([null, null, null])
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+  const [celebrate, setCelebrate] = useState(false)
 
   useEffect(() => { preloadFace() }, [])
 
@@ -43,7 +45,7 @@ export default function FaceSetup() {
       if (error) throw error
       // e.g. this face is already registered to another student
       if (data && (data as { ok?: boolean }).ok === false) throw new Error((data as { error: string }).error)
-      nav(next, { replace: true })
+      setCelebrate(true)
     } catch (e) {
       setErr(errMsg(e))
     } finally {
@@ -55,6 +57,7 @@ export default function FaceSetup() {
 
   return (
     <div className="stack">
+      {celebrate && <Verified onDone={() => nav(next, { replace: true })} />}
       <section className="hero">
         <span className="pill live" style={{ alignSelf: 'flex-start' }}>One-time setup</span>
         <h1>Set up your face check</h1>
