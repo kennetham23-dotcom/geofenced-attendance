@@ -417,32 +417,37 @@ html[data-theme="crimson"] .swatch { background: linear-gradient(135deg, #EF3B57
 html[data-theme="crimson"] .round:disabled { background: #24252E; color: #8B8B97; box-shadow: none; border-color: var(--line); }
 html[data-theme="crimson"] .round:disabled svg { color: #8B8B97; }
 
-/* ---------- Face ID–style "Verification Completed" ---------- */
-.verified { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgba(15, 23, 42, .18);
-  animation: v-fade-in .2s ease-out both, v-fade-out .35s ease-in 1.95s forwards; }
-.verified-box { width: 200px; height: 200px; border-radius: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  background: rgba(228, 228, 233, .9); -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .25); color: #111; animation: v-pop .35s cubic-bezier(.2, .9, .3, 1.2) both; }
-.verified-box svg { width: 96px; height: 96px; overflow: visible; }
-.verified-text { font-weight: 700; font-size: 1.02rem; letter-spacing: -.01em; text-align: center; line-height: 1.2; padding: 0 12px;
-  opacity: 0; animation: v-text .3s ease-out 1.05s forwards; }
-.v-ring { fill: none; stroke: #fff; stroke-width: 5; transform-origin: 60px 60px; stroke-dasharray: 289; stroke-dashoffset: 289;
-  animation: v-ring-draw .45s ease-out .1s forwards, v-ring-pulse .5s ease-in-out .9s; }
-.v-dot { fill: #fff; transform-origin: 60px 60px; animation: v-dot-scan .45s ease-in-out .3s 2 alternate, v-dot-out .15s ease-in .95s forwards; }
-.v-tick { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 70; stroke-dashoffset: 70;
-  animation: v-tick .38s cubic-bezier(.6, 0, .3, 1) 1s forwards; }
-@keyframes v-fade-in { from { opacity: 0; } }
-@keyframes v-fade-out { to { opacity: 0; visibility: hidden; } }
-@keyframes v-pop { from { transform: scale(.82); opacity: 0; } }
-@keyframes v-ring-draw { to { stroke-dashoffset: 0; } }
-@keyframes v-ring-pulse { 50% { transform: scale(.94); } }
-@keyframes v-dot-scan { 0% { transform: translate(-10px, 4px); } 50% { transform: translate(8px, -8px); } 100% { transform: translate(12px, 6px); } }
-@keyframes v-dot-out { to { opacity: 0; transform: scale(0); } }
+/* ---------- Face ID–style "Verification Completed" (iOS HUD timing) ----------
+   0.00–0.22s  HUD fades/scales in, ring and label already showing
+   0.20–0.80s  scanning: the dot drifts in small arcs, left of centre
+   0.80–0.86s  dot shrinks away where the tick starts
+   0.80–1.12s  tick strokes in from the dot; ring gives a small pulse
+   1.12–1.85s  hold
+   1.85–2.10s  HUD fades out                                                   */
+.verified { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: transparent;
+  animation: v-out .25s ease-in 1.85s forwards; }
+.verified-box { width: 168px; height: 168px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 26px 10px 18px; background: rgba(224, 224, 228, .95); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); box-shadow: 0 8px 40px rgba(0, 0, 0, .12);
+  color: #000; animation: v-in .22s cubic-bezier(.25, .8, .25, 1) both; }
+.verified-box svg { width: 76px; height: 76px; overflow: visible; }
+.verified-text { font: 600 1rem/1.15 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -.01em; text-align: center; }
+.v-ring { fill: none; stroke: #fff; stroke-width: 6; transform-origin: 60px 60px; animation: v-pulse .32s ease-out .8s; }
+.v-dot { fill: #fff; transform-box: fill-box; transform-origin: center; opacity: 0;
+  animation: v-dot-in .1s linear .12s forwards, v-scan .6s ease-in-out .2s, v-dot-out .06s ease-in .8s forwards; }
+.v-tick { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 64; stroke-dashoffset: 64;
+  animation: v-tick .32s cubic-bezier(.3, .7, .3, 1) .8s forwards; }
+@keyframes v-in { from { opacity: 0; transform: scale(.9); } }
+@keyframes v-out { to { opacity: 0; visibility: hidden; } }
+@keyframes v-pulse { 40% { transform: scale(1.045); } }
+@keyframes v-dot-in { to { opacity: 1; } }
+@keyframes v-scan { 0% { translate: 0 0; } 25% { translate: 3px -4px; } 50% { translate: 7px 1px; } 75% { translate: 2px 5px; } 100% { translate: -2px 1px; } }
+@keyframes v-dot-out { from { opacity: 1; } to { opacity: 0; transform: scale(.2); } }
 @keyframes v-tick { to { stroke-dashoffset: 0; } }
-@keyframes v-text { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-html[data-theme="crimson"] .verified { background: rgba(0, 0, 0, .35); }
-html[data-theme="crimson"] .verified-box { background: rgba(44, 44, 50, .88); color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 24px 70px rgba(0, 0, 0, .6); }
+html[data-theme="crimson"] .verified-box { background: rgba(44, 44, 46, .95); color: #fff; }
 @media (prefers-reduced-motion: reduce) {
-  .verified, .verified-box, .verified-text, .v-ring, .v-dot, .v-tick { animation: none; }
-  .verified-text { opacity: 1; } .v-ring, .v-tick { stroke-dashoffset: 0; } .v-dot { display: none; }
+  .verified-box, .v-ring, .v-dot, .v-tick { animation: none; }
+  .verified { animation: v-out .2s linear 1.6s forwards; }
+  .v-tick { stroke-dashoffset: 0; } .v-dot { display: none; }
 }
+
