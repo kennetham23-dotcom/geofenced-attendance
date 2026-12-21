@@ -11,11 +11,14 @@ export type StepKind = 'front' | 'turn' | 'turn-opposite' | 'blink'
 export interface CamStep { label: string; say: string; kind: StepKind; capture: boolean }
 export interface Shot { blob: Blob; url: string; descriptor: number[] }
 
-const FORWARD_MAX = 0.12   // |yaw| below this = facing the camera
-const TURN_MIN = 0.22      // |yaw| above this = clearly turned
+const FORWARD_MAX = 0.15   // |yaw| below this = facing the camera
+const TURN_MIN = 0.16      // |yaw| above this = clearly turned
 const TURN_MAX = 0.7       // beyond this the face is too side-on to recognise well
-const HOLD_FRAMES = 3      // pose must hold this many checks before a photo is taken
-const EAR_OPEN = 0.25, EAR_CLOSED = 0.2
+const HOLD_FRAMES = 2      // pose must hold this many checks before a photo is taken
+const FRAME_GAP = 40       // ms between checks (each check itself takes ~30–80 ms on a phone)
+// Blinks are judged against each person's own open-eye level, since eye shape, glasses and
+// camera angle all change the numbers: a blink is the eyes closing to under 75% of that level.
+const BLINK_DROP = 0.75, EAR_FLOOR = 0.15
 
 export default function FaceCam({ steps, step, onShot, onStepDone, onUnavailable, compact }: {
   steps: CamStep[]
@@ -42,14 +45,17 @@ export default function FaceCam({ steps, step, onShot, onStepDone, onUnavailable
     let held = 0
     let busy = false
     let turnSign = 0
-    let blinkState: 'need-open' | 'open' = 'need-open'
+    let earOpen = 0        // running estimate of this person's open-eye level
+    let openFrames = 0     // frames seen with eyes open, before a blink counts
     let lastStep = -1
 
     const judge = (st: CamStep, pose: Pose): string | true => {
       if (st.kind === 'front') return Math.abs(pose.yaw) < FORWARD_MAX ? true : st.say
       if (st.kind === 'blink') {
-        if (blinkState === 'need-open') { if (pose.ear > EAR_OPEN) blinkState = 'open'; return st.say }
-        return pose.ear < EAR_CLOSED ? true : st.say
+        const closed = earOpen > 0 && pose.ear < Math.max(EAR_FLOOR, earOpen * BLINK_DROP)
+        if (closed && openFrames >= 2) return true
+        if (!closed) { earOpen = Math.max(pose.ear, earOpen * 0.97); openFrames++ }
+        return st.say
       }
       const a = Math.abs(pose.yaw), sign = Math.sign(pose.yaw)
       if (a > TURN_MAX) return 'Too far, turn back a little'
@@ -62,16 +68,16 @@ export default function FaceCam({ steps, step, onShot, onStepDone, onUnavailable
       const v = video.current
       const { step: i, steps: list } = live.current
       const st = list[i]
-      if (!v || !st || busy || v.readyState < 2) { timer = setTimeout(tick, 200); return }
-      if (i !== lastStep) { lastStep = i; held = 0; blinkState = 'need-open' }
+      if (!v || !st || busy || v.readyState < 2) { timer = setTimeout(tick, 100); return }
+      if (i !== lastStep) { lastStep = i; held = 0; earOpen = 0; openFrames = 0 }
       try {
         const pose = await readPose(v)
         if (stop) return
         let good = false
         if (!pose) setHint('Move your face into the oval')
-        else if (pose.size < 0.22) setHint('Come a little closer')
-        else if (pose.size > 0.75) setHint('Move the phone a bit further away')
-        else if (Math.abs(pose.cx - 0.5) > 0.2 || Math.abs(pose.cy - 0.5) > 0.22) setHint('Centre your face in the oval')
+        else if (pose.size < 0.16) setHint('Come a little closer')
+        else if (pose.size > 0.85) setHint('Move the phone a bit further away')
+        else if (Math.abs(pose.cx - 0.5) > 0.26 || Math.abs(pose.cy - 0.5) > 0.28) setHint('Centre your face in the oval')
         else {
           const r = judge(st, pose)
           good = r === true
@@ -99,7 +105,7 @@ export default function FaceCam({ steps, step, onShot, onStepDone, onUnavailable
         }
       } catch { /* a single failed frame is fine */ }
       // blinks are short, so look as often as possible during a blink step
-      timer = setTimeout(tick, st.kind === 'blink' ? 0 : 200)
+      timer = setTimeout(tick, st.kind === 'blink' ? 0 : FRAME_GAP)
     }
 
     ;(async () => {

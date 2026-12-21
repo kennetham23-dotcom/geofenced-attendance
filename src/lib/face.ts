@@ -3,19 +3,44 @@
 // The library (~1.5 MB) and models (~13 MB, cached by the browser) load only when first needed.
 
 type FaceApi = typeof import('@vladmandic/face-api')
+let poseReady: Promise<FaceApi> | null = null
 let ready: Promise<FaceApi> | null = null
 
-function load(): Promise<FaceApi> {
-  if (!ready) {
-    ready = (async () => {
+/** Warm the GPU up once so the first real frame isn't slow (shaders compile on first use). */
+async function warm(faceapi: FaceApi) {
+  const c = document.createElement('canvas'); c.width = c.height = 160
+  const g = c.getContext('2d')!; g.fillStyle = '#888'; g.fillRect(0, 0, 160, 160)
+  try {
+    await faceapi.detectAllFaces(c, new faceapi.TinyFaceDetectorOptions({ inputSize: 224 })).withFaceLandmarks()
+  } catch { /* warm-up only */ }
+}
+
+/** Small, fast models (~0.5 MB) for following the face live: the camera starts reacting as soon as these are in. */
+function loadPose(): Promise<FaceApi> {
+  if (!poseReady) {
+    poseReady = (async () => {
       const faceapi = await import('@vladmandic/face-api')
       // wait for the TensorFlow.js backend (WebGL on phones) before loading the models
       await (faceapi.tf as unknown as { ready?: () => Promise<void> }).ready?.()
       await Promise.all([
         faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
+        faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
+      ])
+      await warm(faceapi)
+      return faceapi
+    })().catch((e) => { poseReady = null; throw e })
+  }
+  return poseReady
+}
+
+/** Everything, including the bigger recognition models (only needed when the photo is taken). */
+function load(): Promise<FaceApi> {
+  if (!ready) {
+    ready = (async () => {
+      const faceapi = await loadPose()
+      await Promise.all([
         // more accurate detector for the photos that get compared (lines faces up more consistently)
         faceapi.nets.ssdMobilenetv1.loadFromUri('/models'),
-        faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
         faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
       ])
       return faceapi
@@ -46,7 +71,7 @@ export async function describeFace(photo: Blob): Promise<number[]> {
     return faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.45 }))
       .withFaceLandmarks().withFaceDescriptors()
   }
-  for (const size of [416, 320, 224, 512]) {
+  for (const size of [320, 512]) {
     if (found.length) break
     found = await detectAt(size)
   }
@@ -80,7 +105,7 @@ export interface Pose {
 
 /** Fast check of the single biggest face in a video frame: where it is and which way it's turned. */
 export async function readPose(source: HTMLVideoElement | HTMLCanvasElement): Promise<Pose | null> {
-  const faceapi = await load()
+  const faceapi = await loadPose()
   const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width
   const h = source instanceof HTMLVideoElement ? source.videoHeight : source.height
   if (!w || !h) return null
