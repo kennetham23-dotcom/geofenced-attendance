@@ -5,7 +5,7 @@ import { supabase } from './lib/supabase'
 import Logo from './components/Logo'
 import Loader from './components/Loader'
 import { Book, Clock, Download, Grid, Logout, QrScan, Radio, Users } from './components/Icons'
-import { Burger, Drawer, useMenu } from './components/Menu'
+import { Burger, Drawer, ThemeChip, ThemeSwitch, useMenu } from './components/Menu'
 import StaffDashboard from './pages/StaffDashboard'
 import StudentDashboard from './pages/StudentDashboard'
 import Login from './pages/Login'
@@ -60,6 +60,7 @@ function StaffShell() {
           {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}><Users /> Teaching Assistants{waiting > 0 && <span className="pill live" style={{ marginLeft: 'auto' }}>{waiting}</span>}</Link>}
           {pathname.startsWith('/live') && <a className="on" aria-current="page"><Radio /> Live session</a>}
           {!isInstalled() && <Link to="/install"><Download /> Install app</Link>}
+          <ThemeSwitch />
           <button className="nav" onClick={signOut}><Logout /> Sign out</button>
           <div className="who">{profile?.full_name || 'Staff'} · {role}</div>
         </Drawer>
@@ -118,6 +119,7 @@ function StudentShell() {
         <Link to="/courses" className={on('/courses')}><Book /> My courses</Link>
         <Link to="/history" className={on('/history')}><Clock /> History</Link>
         {!isInstalled() && <Link to="/install"><Download /> Install app</Link>}
+        <ThemeSwitch />
         <button className="nav" onClick={signOut}><Logout /> Sign out</button>
         <div className="who">{profile?.full_name || 'Student'}{profile?.index_number ? ` · ${profile.index_number}` : ''}</div>
       </Drawer>
@@ -147,7 +149,7 @@ function Shell() {
   // Landing page for the invite and forgot-password emails.
   if (pathname === '/set-password') return <SetPassword />
   // Not signed in: show login on any URL, so a scanned QR link resumes after sign-in.
-  if (!session) return <Login />
+  if (!session) return <><Login /><ThemeChip /></>
   if (!profile && profileError) return (
     <div className="center">
       <div className="card narrow stack" style={{ textAlign: 'center', alignItems: 'center' }}>

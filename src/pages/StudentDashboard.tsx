@@ -68,9 +68,9 @@ export default function StudentDashboard() {
   return (
     <div className="stack dash">
       {stayDue.map((s) => (
-        <section key={'stay' + s.id} className="hero" style={{ background: 'var(--lemon)', color: 'var(--navy)' }}>
-          <span className="pill" style={{ alignSelf: 'flex-start', background: 'var(--navy)', color: '#fff' }}>End-of-class check</span>
-          <h2 style={{ color: 'var(--navy)', margin: 0 }}>Confirm you're still in {course(s.course_id)?.code ?? 'class'}</h2>
+        <section key={'stay' + s.id} className="hero stay">
+          <span className="pill dark">End-of-class check</span>
+          <h2>Confirm you're still in {course(s.course_id)?.code ?? 'class'}</h2>
           <div>Closes at {time(s.class_ends_at!)}.</div>
           <Link className="btn primary" to={`/stay/${s.id}`}>Confirm now</Link>
         </section>

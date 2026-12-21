@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useTheme } from '../lib/theme'
 import { useLocation } from 'react-router-dom'
 
 const KEY = 'ga-menu-open'
@@ -57,5 +58,25 @@ export function Drawer({ open, floating, onClose, children }: { open: boolean; f
         {children}
       </nav>
     </>
+  )
+}
+
+/** Switch between the original Campus Fresh colours and the dark Crimson theme. */
+export function ThemeSwitch() {
+  const { theme, toggle } = useTheme()
+  return (
+    <button type="button" role="switch" aria-checked={theme === 'crimson'} className="theme-switch" onClick={toggle}>
+      <span className="swatch" aria-hidden="true" /> Crimson theme <span className="track" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** Small floating version for pages without the menu (sign-in). */
+export function ThemeChip() {
+  const { theme, toggle } = useTheme()
+  return (
+    <button type="button" className="theme-chip" onClick={toggle} aria-label={theme === 'crimson' ? 'Switch to the original colours' : 'Switch to the Crimson theme'}>
+      <span className="swatch" aria-hidden="true" /> {theme === 'crimson' ? 'Original colours' : 'Crimson theme'}
+    </button>
   )
 }

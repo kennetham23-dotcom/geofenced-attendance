@@ -79,9 +79,9 @@ export default function StudentHome({ tab }: { tab: Tab }) {
       {tab === 'today' && (
         <>
           {stayDue.map((s) => (
-            <section key={'stay' + s.id} className="hero" style={{ background: 'var(--lemon)', color: 'var(--navy)' }}>
-              <span className="pill" style={{ alignSelf: 'flex-start', background: 'var(--navy)', color: '#fff' }}>End-of-class check</span>
-              <h1 style={{ color: 'var(--navy)' }}>Confirm you're still in {course(s.course_id)?.code ?? 'class'}</h1>
+            <section key={'stay' + s.id} className="hero stay">
+              <span className="pill dark">End-of-class check</span>
+              <h1>Confirm you're still in {course(s.course_id)?.code ?? 'class'}</h1>
               <div>Takes a few seconds: location and a quick selfie. Closes at {time(s.class_ends_at!)}.</div>
               <Link className="btn primary big" to={`/stay/${s.id}`}>Confirm now</Link>
             </section>
