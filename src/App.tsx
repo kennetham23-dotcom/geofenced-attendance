@@ -4,7 +4,10 @@ import { AuthProvider, useAuth } from './auth'
 import { supabase } from './lib/supabase'
 import Logo from './components/Logo'
 import Loader from './components/Loader'
-import { Download, Logout } from './components/Icons'
+import { Book, Clock, Download, Grid, Logout, QrScan, Radio, Users } from './components/Icons'
+import { Burger, Drawer, useMenu } from './components/Menu'
+import StaffDashboard from './pages/StaffDashboard'
+import StudentDashboard from './pages/StudentDashboard'
 import Login from './pages/Login'
 import StudentHome from './pages/StudentHome'
 import CheckIn from './pages/CheckIn'
@@ -31,7 +34,8 @@ function signOut() {
 function StaffShell() {
   const { profile } = useAuth()
   const { pathname } = useLocation()
-  const onCourses = pathname === '/' || pathname.startsWith('/course')
+  const menu = useMenu()
+  const onCourses = pathname.startsWith('/course')
   const isAdmin = profile?.role === 'admin'
   const [waiting, setWaiting] = useState(0)
   useEffect(() => {
@@ -39,28 +43,39 @@ function StaffShell() {
     supabase.rpc('list_staff').then(({ data }) =>
       setWaiting(((data ?? []) as { role: string }[]).filter((r) => r.role === 'pending').length))
   }, [isAdmin, pathname])
+  const role = profile?.role === 'admin' ? 'Admin' : 'Teaching Assistant'
   return (
-    <div className="shell">
-      <nav className="side" aria-label="Main">
+    <div className="app">
+      <header className="topbar">
+        <Burger open={menu.open} onClick={menu.toggle} />
         <Link to="/" className="brand"><Logo /><span>Geo-Attendance</span></Link>
-        <Link to="/" className={onCourses ? 'on' : ''}>Courses</Link>
-        {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}><span className="l">Teaching Assistants</span><span className="s">TAs</span>{waiting > 0 && <span className="pill live" style={{ marginLeft: 6 }}>{waiting}</span>}</Link>}
-        {pathname.startsWith('/live') && <a className="on" aria-current="page"><span className="l">Live session</span><span className="s">Live</span></a>}
-        {!isInstalled() && <Link to="/install"><span className="l">Install app</span><span className="s">Install</span></Link>}
-        <button className="nav" onClick={signOut}>Sign out</button>
-        <div className="who">{profile?.full_name || 'Staff'} · {profile?.role === 'admin' ? 'Admin' : 'Teaching Assistant'}</div>
-      </nav>
-      <div className="content">
-        <main>
-          <Routes>
-            <Route path="/" element={<LecturerHome />} />
-            <Route path="/course/:courseId" element={<CoursePage />} />
-            <Route path="/live/:sessionId" element={<LiveSession />} />
-            <Route path="/checkin/:sessionId" element={<CheckIn />} />
-            {isAdmin && <Route path="/lecturers" element={<StaffAdmin />} />}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
+        <div className="grow" />
+        <span className="who-chip">{profile?.full_name || 'Staff'} · {role}</span>
+      </header>
+      <div className="app-body">
+        <Drawer {...menu} onClose={menu.close}>
+          <Link to="/" className="brand"><Logo /><span>Geo-Attendance</span></Link>
+          <Link to="/" className={pathname === '/' ? 'on' : ''}><Grid /> Dashboard</Link>
+          <Link to="/courses" className={onCourses ? 'on' : ''}><Book /> Courses</Link>
+          {isAdmin && <Link to="/lecturers" className={pathname === '/lecturers' ? 'on' : ''}><Users /> Teaching Assistants{waiting > 0 && <span className="pill live" style={{ marginLeft: 'auto' }}>{waiting}</span>}</Link>}
+          {pathname.startsWith('/live') && <a className="on" aria-current="page"><Radio /> Live session</a>}
+          {!isInstalled() && <Link to="/install"><Download /> Install app</Link>}
+          <button className="nav" onClick={signOut}><Logout /> Sign out</button>
+          <div className="who">{profile?.full_name || 'Staff'} · {role}</div>
+        </Drawer>
+        <div className="content">
+          <main>
+            <Routes>
+              <Route path="/" element={<StaffDashboard />} />
+              <Route path="/courses" element={<LecturerHome />} />
+              <Route path="/course/:courseId" element={<CoursePage />} />
+              <Route path="/live/:sessionId" element={<LiveSession />} />
+              <Route path="/checkin/:sessionId" element={<CheckIn />} />
+              {isAdmin && <Route path="/lecturers" element={<StaffAdmin />} />}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+        </div>
       </div>
     </div>
   )
@@ -83,20 +98,35 @@ function RequireFace({ children }: { children: ReactNode }) {
 
 function StudentShell() {
   const { profile } = useAuth()
+  const { pathname } = useLocation()
+  const menu = useMenu(true)
+  const on = (p: string) => (pathname === p ? 'on' : '')
   return (
     <>
       <header className="s-head">
+        <Burger open={menu.open} onClick={menu.toggle} />
         <Link to="/" aria-label="Home"><Logo /></Link>
         <div className="grow">
           <div className="hello">{greeting()}</div>
           <div className="name">{profile?.full_name?.split(' ')[0] || 'Student'}</div>
         </div>
-        {!isInstalled() && <Link to="/install" className="icon-btn" aria-label="Install the app" title="Install the app"><Download /></Link>}
-        <button className="icon-btn" aria-label="Sign out" onClick={signOut}><Logout /></button>
       </header>
+      <Drawer {...menu} onClose={menu.close}>
+        <Link to="/" className="brand"><Logo /><span>Geo-Attendance</span></Link>
+        <Link to="/" className={on('/')}><Grid /> Dashboard</Link>
+        <Link to="/today" className={on('/today')}><QrScan /> Check in</Link>
+        <Link to="/courses" className={on('/courses')}><Book /> My courses</Link>
+        <Link to="/history" className={on('/history')}><Clock /> History</Link>
+        {!isInstalled() && <Link to="/install"><Download /> Install app</Link>}
+        <button className="nav" onClick={signOut}><Logout /> Sign out</button>
+        <div className="who">{profile?.full_name || 'Student'}{profile?.index_number ? ` · ${profile.index_number}` : ''}</div>
+      </Drawer>
       <main>
         <Routes>
-          <Route path="/" element={<RequireFace><StudentHome /></RequireFace>} />
+          <Route path="/" element={<RequireFace><StudentDashboard /></RequireFace>} />
+          <Route path="/today" element={<RequireFace><StudentHome tab="today" /></RequireFace>} />
+          <Route path="/courses" element={<RequireFace><StudentHome tab="courses" /></RequireFace>} />
+          <Route path="/history" element={<RequireFace><StudentHome tab="history" /></RequireFace>} />
           <Route path="/checkin/:sessionId" element={<RequireFace><CheckIn /></RequireFace>} />
           <Route path="/stay/:sessionId" element={<RequireFace><StayCheck /></RequireFace>} />
           <Route path="/face-setup" element={<FaceSetup />} />

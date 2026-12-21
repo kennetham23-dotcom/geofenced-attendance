@@ -157,7 +157,7 @@ export default function CoursePage() {
 
   return (
     <div className="stack">
-      <Link to="/" className="inline small"><Back size={16} /> Courses</Link>
+      <Link to="/courses" className="inline small"><Back size={16} /> Courses</Link>
       <h1>{course.code} <span className="muted">{course.title}</span></h1>
       <section className="hero join-banner" style={{ flexDirection: 'row' }}>
         <div className="grow">

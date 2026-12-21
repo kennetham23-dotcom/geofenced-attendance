@@ -1,38 +1,58 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { supabase, errMsg, SESSION_COLS, stayWindow, type Course, type Session } from '../lib/supabase'
 import { Calendar, Check } from '../components/Icons'
 import Loader from '../components/Loader'
 
-interface Row { session_id: string; checked_in_at: string; distance_m: number; stayed_at: string | null }
-type Tab = 'today' | 'courses' | 'history'
+export interface Row { session_id: string; checked_in_at: string; distance_m: number; stayed_at: string | null }
+export type Tab = 'today' | 'courses' | 'history'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const day = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
 
-export default function StudentHome() {
-  const [tab, setTab] = useState<Tab>('today')
+export interface StudentData {
+  courses: Course[]; sessions: Session[]; mine: Row[]; joined: Map<string, string>; loaded: boolean; reload: () => void
+}
+
+/** Everything a student's screens need: their courses, the classes in them, and their own check-ins. */
+export function useStudentData(): StudentData {
   const [courses, setCourses] = useState<Course[]>([])
   const [sessions, setSessions] = useState<Session[]>([])
   const [mine, setMine] = useState<Row[]>([])
+  const [joined, setJoined] = useState<Map<string, string>>(new Map())
   const [loaded, setLoaded] = useState(false)
-  const [code, setCode] = useState('')
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-
   async function load() {
-    const [c, s, a] = await Promise.all([
+    const [c, s, a, e] = await Promise.all([
       supabase.from('courses').select('id,code,title,lecturer_id,join_code').order('code'),
-      supabase.from('sessions').select(SESSION_COLS).order('starts_at', { ascending: false }).limit(200),
+      supabase.from('sessions').select(SESSION_COLS).order('starts_at', { ascending: false }).limit(300),
       supabase.from('attendance').select('session_id,checked_in_at,distance_m,stayed_at').order('checked_in_at', { ascending: false }),
+      supabase.from('enrollments').select('course_id,enrolled_at'),
     ])
     // a failed refresh (weak signal) keeps what is on screen instead of emptying it
     if (c.error || s.error || a.error) { setLoaded(true); return }
     setCourses((c.data ?? []) as Course[])
     setSessions((s.data ?? []) as Session[])
     setMine((a.data ?? []) as Row[])
+    if (!e.error) setJoined(new Map((e.data ?? []).map((r: { course_id: string; enrolled_at: string }) => [r.course_id, r.enrolled_at])))
     setLoaded(true)
   }
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [])
+  return { courses, sessions, mine, joined, loaded, reload: load }
+}
+
+/** Classes of a course that count towards a student's rate: ended, and ended after they joined. */
+export function countedSessions(d: StudentData, courseId: string, now = Date.now()) {
+  const since = d.joined.get(courseId)
+  const from = since ? new Date(since).getTime() : 0
+  return d.sessions.filter((s) => s.course_id === courseId && new Date(s.ends_at).getTime() < now && new Date(s.ends_at).getTime() > from)
+}
+
+export default function StudentHome({ tab }: { tab: Tab }) {
+  const data = useStudentData()
+  const { courses, sessions, mine, loaded } = data
+  const load = data.reload
+  const [code, setCode] = useState('')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   async function join(e: FormEvent) {
     e.preventDefault(); setMsg(null)
@@ -105,7 +125,7 @@ export default function StudentHome() {
           <h2>My courses</h2>
           {courses.length === 0 && <p className="muted small">You haven't joined any course yet.</p>}
           {courses.map((c) => {
-            const cs = past.filter((s) => s.course_id === c.id)
+            const cs = countedSessions(data, c.id, now)
             const attended = cs.filter((s) => done.has(s.id)).length
             const pct = cs.length ? Math.round((100 * attended) / cs.length) : null
             return (
@@ -143,11 +163,7 @@ export default function StudentHome() {
         </section>
       )}
 
-      <nav className="bottom-nav" aria-label="Student">
-        <button className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>Today</button>
-        <button className={tab === 'courses' ? 'on' : ''} onClick={() => setTab('courses')}>Courses</button>
-        <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>History</button>
-      </nav>
+      <StudentTabs />
     </div>
   )
 }
@@ -159,5 +175,17 @@ function JoinForm({ code, setCode, onSubmit }: { code: string; setCode: (v: stri
         onChange={(e) => setCode(e.target.value.toUpperCase())} required />
       <button className="primary">Join course</button>
     </form>
+  )
+}
+
+export function StudentTabs() {
+  const cls = ({ isActive }: { isActive: boolean }) => (isActive ? 'on' : '')
+  return (
+    <nav className="bottom-nav" aria-label="Student">
+      <NavLink to="/" end className={cls}>Home</NavLink>
+      <NavLink to="/today" className={cls}>Today</NavLink>
+      <NavLink to="/courses" className={cls}>Courses</NavLink>
+      <NavLink to="/history" className={cls}>History</NavLink>
+    </nav>
   )
 }
