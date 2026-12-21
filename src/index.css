@@ -418,36 +418,38 @@ html[data-theme="crimson"] .round:disabled { background: #24252E; color: #8B8B97
 html[data-theme="crimson"] .round:disabled svg { color: #8B8B97; }
 
 /* ---------- Face ID–style "Verification Completed" (iOS HUD timing) ----------
-   0.00–0.22s  HUD fades/scales in, ring and label already showing
-   0.20–0.80s  scanning: the dot drifts in small arcs, left of centre
-   0.80–0.86s  dot shrinks away where the tick starts
-   0.80–1.12s  tick strokes in from the dot; ring gives a small pulse
-   1.12–1.85s  hold
-   1.85–2.10s  HUD fades out                                                   */
+   0.00–0.22s  HUD fades/scales in, label already showing
+   0.15–1.60s  scanning: the ring (with a gap) spins two turns, speeding up then easing to a stop
+   1.50–1.68s  the gap closes into a full circle
+   1.60–1.92s  the dot shrinks away and the tick strokes in from it; ring gives a small pulse
+   1.92–2.60s  hold
+   2.60–2.85s  HUD fades out                                                   */
 .verified { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: transparent;
-  animation: v-out .25s ease-in 1.85s forwards; }
+  animation: v-out .25s ease-in 2.6s forwards; }
 .verified-box { width: 168px; height: 168px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 26px 10px 18px; background: rgba(224, 224, 228, .95); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8); box-shadow: 0 8px 40px rgba(0, 0, 0, .12);
-  color: #000; animation: v-in .22s cubic-bezier(.25, .8, .25, 1) both; }
+  padding: 26px 10px 18px; background: rgba(224, 224, 228, .95); -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, .12); color: #000; animation: v-in .22s cubic-bezier(.25, .8, .25, 1) both; }
 .verified-box svg { width: 76px; height: 76px; overflow: visible; }
 .verified-text { font: 600 1rem/1.15 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', system-ui, sans-serif;
   letter-spacing: -.01em; text-align: center; }
-.v-ring { fill: none; stroke: #fff; stroke-width: 6; transform-origin: 60px 60px; animation: v-pulse .32s ease-out .8s; }
-.v-dot { fill: #fff; transform-box: fill-box; transform-origin: center; opacity: 0;
-  animation: v-dot-in .1s linear .12s forwards, v-scan .6s ease-in-out .2s, v-dot-out .06s ease-in .8s forwards; }
+.v-spin { transform-origin: 60px 60px; animation: v-spin 1.45s cubic-bezier(.5, 0, .25, 1) .15s both, v-pulse .32s ease-out 1.6s; }
+.v-ring { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 235 54; transform-origin: 60px 60px; transform: rotate(-60deg);
+  animation: v-close .18s ease-out 1.5s forwards; }
+.v-dot { fill: #fff; transform-box: fill-box; transform-origin: center; animation: v-dot-out .08s ease-in 1.6s forwards; }
 .v-tick { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 64; stroke-dashoffset: 64;
-  animation: v-tick .32s cubic-bezier(.3, .7, .3, 1) .8s forwards; }
+  animation: v-tick .32s cubic-bezier(.3, .7, .3, 1) 1.6s forwards; }
 @keyframes v-in { from { opacity: 0; transform: scale(.9); } }
 @keyframes v-out { to { opacity: 0; visibility: hidden; } }
+@keyframes v-spin { from { transform: rotate(0); } to { transform: rotate(720deg); } }
 @keyframes v-pulse { 40% { transform: scale(1.045); } }
-@keyframes v-dot-in { to { opacity: 1; } }
-@keyframes v-scan { 0% { translate: 0 0; } 25% { translate: 3px -4px; } 50% { translate: 7px 1px; } 75% { translate: 2px 5px; } 100% { translate: -2px 1px; } }
-@keyframes v-dot-out { from { opacity: 1; } to { opacity: 0; transform: scale(.2); } }
+@keyframes v-close { to { stroke-dasharray: 289 0; } }
+@keyframes v-dot-out { to { opacity: 0; transform: scale(.2); } }
 @keyframes v-tick { to { stroke-dashoffset: 0; } }
 html[data-theme="crimson"] .verified-box { background: rgba(44, 44, 46, .95); color: #fff; }
 @media (prefers-reduced-motion: reduce) {
-  .verified-box, .v-ring, .v-dot, .v-tick { animation: none; }
+  .verified-box, .v-spin, .v-ring, .v-dot, .v-tick { animation: none; }
   .verified { animation: v-out .2s linear 1.6s forwards; }
-  .v-tick { stroke-dashoffset: 0; } .v-dot { display: none; }
+  .v-ring { stroke-dasharray: none; } .v-tick { stroke-dashoffset: 0; } .v-dot { display: none; }
 }
+
 
